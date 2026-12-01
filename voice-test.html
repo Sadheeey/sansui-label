@@ -44,7 +44,7 @@ button{font:inherit;min-height:56px;border-radius:12px;border:1px solid var(--li
 {
 const $=id=>document.getElementById(id);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const MIN=140,MAX=300;   // ありえない数字は入れずに聞き直す
+const MIN=1,MAX=9999;   // 範囲の制限は一旦なし（2026/12/01 北村さん）
 let rec=null,on=false,vals=[],tries=0,miss=0,lines=[];
 function st(t,ng){$('st').textContent=t;$('st').className='st'+(ng?' ng':'')}
 function addLog(t){lines.unshift(new Date().toTimeString().slice(0,8)+' '+t);$('log').textContent=lines.slice(0,60).join('\n')}
@@ -87,7 +87,7 @@ function start(){
     if(alts.some(isUndo)){undo();addLog('「'+alts[0]+'」→ 1つ消す');sum();return}
     let hit=null;for(const a of alts){const n=toNum(a);if(n!==null&&n>=MIN&&n<=MAX){hit=n;break}}
     if(hit!==null){vals.push(hit);show(hit);beep(true);st(hit+' を入れました');addLog('「'+alts[0]+'」→ '+hit)}
-    else{miss++;beep(false);st('数字として入れられませんでした。もう一度どうぞ（'+MIN+'〜'+MAX+'gの範囲だけ受け付け）',true);addLog('「'+alts.join('／')+'」→ 入れず')}
+    else{miss++;beep(false);st('数字として入れられませんでした。もう一度どうぞ',true);addLog('「'+alts.join('／')+'」→ 入れず')}
     sum();
   };
   rec.onerror=e=>{addLog('エラー：'+e.error);if(e.error==='not-allowed'||e.error==='service-not-allowed'){st('マイクが許可されていません。Safariの設定でマイクを許可し、Siriをオンにしてください',true);stopAll()}else st('聞き取れませんでした（'+e.error+'）',true)};
