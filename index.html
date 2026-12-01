@@ -203,7 +203,7 @@ function load(){
   if (window.google && google.script && google.script.run) { var zl = $('zkLink'); if (zl) zl.style.display = 'none'; }
   call('ui_data', [], function(d){
     if (!d || !d.ok) { $('list').innerHTML = '<div class="msg ng">読み込めませんでした：' + esc(d && d.error) + '</div>'; return; }
-    D = d; drawDev(d.device); applyDrafts(); keepQ(); drawNav(); draw(); sum(); drawPend(d.pending);
+    D = d; drawDev(d.device); if (!applyCut()) applyDrafts(); keepQ(); drawNav(); draw(); sum(); drawPend(d.pending);
   }, function(m){ $('list').innerHTML = '<div class="msg ng">読み込めませんでした：' + esc(m) + '</div>'; });
 }
 // #24：Claudeが書いておいた本数（今日の分）を、入力が空のときだけ入れておく
@@ -235,6 +235,30 @@ function applyDrafts(){
   });
   if (n) { DRAFT_NOTE = '本数が入っています（' + n + '枚）。確かめて印刷してください'; DRAFT_ASK = true; }
 }
+// ベーコンカット画面から引き継いだ本数（#cut=160:6,180:20,...,kiri:3）を入れる。1回入れたらアドレスから消す（12/01）
+function applyCut(){
+  var m = /[#&]cut=([^&]+)/.exec(location.hash || ''); if (!m) return false;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  var n = 0, ids = { kiri: 'BACON_KIRIOTOSHI' };
+  decodeURIComponent(m[1]).split(',').forEach(function(p){
+    var kv = p.split(':'), k = kv[0], c = clampN(kv[1]); if (!c) return;
+    var l = lab(ids[k] || 'BACON_FROZEN'); if (!l) return;
+    if (!l.fields.length) { Q[l.id] = clampN((Q[l.id] || 0) + c); n += c; return; }
+    var gf = gridField(l), st = state(l);
+    if (!gf || ids[k]) { st.rows[0].n = clampN((st.rows[0].n || 0) + c); n += c; return; }   // 切り落とし（重さの欄なし）
+    var w = String(Number(k)); if (!(Number(w) >= 1)) return;
+    if (gridVals(l).indexOf(w) >= 0) st.grid[w] = clampN((st.grid[w] || 0) + c);
+    else {
+      var r = st.rows.filter(function(y){ return String(y.v[gf.name]) === w; })[0];
+      if (!r) { r = st.rows[st.rows.length - 1]; if (r.v[gf.name] || r.n) { r = newRow(l); st.rows.push(r); } r.v[gf.name] = w; }
+      r.n = clampN((r.n || 0) + c);
+    }
+    n += c;
+  });
+  DRAFT_NOTE = n ? 'カットの本数を引き継ぎました（' + n + '枚）。確かめて印刷してください' : ''; DRAFT_ASK = !!n;
+  store('pull', '');   // 引っぱって更新した入れかけの数で上書きしない
+  return true;
+}
 // 細い線のアイコン（16×16・線の太さ1.5）。絵文字の代わりに使う
 var ICP = {
   ok: '<path d="M3 8.5l3 3 7-7"/>',
@@ -248,7 +272,7 @@ var ICP = {
 };
 function ic(n){ return '<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICP[n] + '</svg>'; }
 // 受付のメモの頭に付く印（プリンター・一時停止の絵文字）は画面では外して出す
-function cleanNote(n){ return String(n || '').replace(/^[\u{1F5A8}\u23F8]\uFE0F?\s*/u, ''); }
+function cleanNote(n){ return String(n || '').replace(/^[\u{1F5A8}⏸]️?\s*/u, ''); }
 function drawDev(dv){
   var s = dv && dv.secondsAgo, t;
   if (s == null) t = '<span class="dot ng"></span>店のPC 不明';
