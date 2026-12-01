@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ベーコンカット</title>
-<!-- 【山水】ベーコンカット（⑩ 11/25・切り方 11/30・声 12/01）。元はベーコンカットのチャットで作った Claude の中の画面（https://claude.ai/artifact/81QvW8jQuiSbRRUAF9GXik ）。
+<!-- 【山水】ベーコンカット（⑩ 11/25・切り方 11/30・声 12/01・ラベルへ引き継ぎ 12/01）。元はベーコンカットのチャットで作った Claude の中の画面（https://claude.ai/artifact/81QvW8jQuiSbRRUAF9GXik ）。
      sansui-label に bacon.html として置く。繰り越しは受付（ラベル発行の Apps Script）の zk_data から読む。
      受付の住所が入っていない（Claude の中で開いた）ときだけ、これまでどおり明細一覧表「ベーコン在庫」を直接読む。
      カットの計算・画面は Claude の中の画面と同じ（11/30 等分中心）。違うのは繰り越しの読み先だけ -->
@@ -79,6 +79,14 @@ button.vc.on{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:
 .row{display:flex;flex-wrap:wrap;gap:8px}
 .grow{flex:1}
 .note{font-size:12px;color:var(--sub)}
+.adj{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.aj{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;align-items:center;gap:4px;padding:4px;border-radius:8px;background:var(--soft)}
+.aj button{min-height:40px;padding:0;font-size:20px}
+.aj div{text-align:center;line-height:1.1}
+.aj b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.aj span{font-size:12px;color:var(--sub)}
+.aj.ch b{color:var(--ac)}
+#sum{flex:0 1 auto;min-height:72px;max-height:22dvh}
 @media(max-height:680px){#ins{font-size:22px}.cell b{font-size:17px}.disp b{font-size:32px}.disp{min-height:48px}}
 </style>
 </head>
@@ -113,8 +121,11 @@ button.vc.on{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:
 
 <div class="view" id="vDone" hidden>
   <div class="top"><h1>まとめ</h1><button class="s" id="back">切る画面に戻る</button></div>
+  <div class="lab">実際の本数に合わせる（削って規格を変えたときなど）</div>
+  <div class="adj" id="adj"></div>
   <textarea id="sum" readonly></textarea>
-  <div class="row"><button class="grow big" id="copy">コピー</button><button class="grow big" id="reset">新しいカットを始める</button></div>
+  <button class="pri big" id="tolabel">ラベル発行へ（この数を引き継ぐ）</button>
+  <div class="row"><button class="grow" id="copy">コピー</button><button class="grow" id="reset">新しいカットを始める</button></div>
   <div class="note">重さは3けた（塊は1000g以上なら4けた）押すと自動で決定。100g未満のときだけ「決定」。<br>規格：160＝157〜176／180＝177〜195／200＝196〜214（215は約10g削って200）／220＝216〜235／240＝236〜255（256以上は削って240）／157未満は規格外。</div>
 </div>
 
@@ -259,10 +270,13 @@ function render(){
     $('clock').textContent=fmt(elapsed());
   }
   if(S.view==='done'){
-    const tot=G.reduce((s,g)=>s+c[g],0);const d=new Date(S.date);
-    $('sum').value=`ベーコンカット ${d.getMonth()+1}/${d.getDate()}\n`+G.slice().reverse().map(g=>g+'×'+c[g]).join('　')+`\n計${tot}本\n`+
+    const F=finalCounts();
+    $('adj').innerHTML=G.map(g=>`<div class="aj${F[g]!==c[g]?' ch':''}"><button data-am="${g}" aria-label="${g}を減らす">−</button><div><b>${F[g]}</b><span>${g}</span></div><button data-ap="${g}" aria-label="${g}を増やす">＋</button></div>`).join('')+
+      `<div class="aj${F.kiri?' ch':''}"><button data-am="kiri" aria-label="切り落としを減らす">−</button><div><b>${F.kiri}</b><span>切り落とし</span></div><button data-ap="kiri" aria-label="切り落としを増やす">＋</button></div>`;
+    const tot=G.reduce((s,g)=>s+F[g],0);const d=new Date(S.date);
+    $('sum').value=`ベーコンカット ${d.getMonth()+1}/${d.getDate()}\n`+G.slice().reverse().map(g=>g+'×'+F[g]).join('　')+`\n計${tot}本　切り落とし${F.kiri}パック\n`+
       (outs.length?'規格外：'+outs.map(w=>w+'g').join('・')+'\n':'')+(trim?'削った分：約'+trim+'g\n':'')+
-      (S.t0?'時間：'+fmt(elapsed())+'\n':'')+'余り：'+balTxt(a,160,240)+'／'+balTxt(b,180,220)+
+      (S.t0?'時間：'+fmt(elapsed())+'\n':'')+'余り：'+balTxt(S.carry[160]-S.carry[240]+F[160]-F[240],160,240)+'／'+balTxt(S.carry[180]-S.carry[220]+F[180]-F[220],180,220)+
       (S.blocks.some(B=>!B.done)?'\n※まだ切っていない塊があります':'');
   }
   save();
@@ -310,6 +324,7 @@ function piece(w){
   msg={t:w+' → '+(c.g?c.g:'規格外')+(c.trim?'（約'+c.trim+'g削る）':''),w:!c.g};
   if(B.done){msg.t+='　この塊は完了';S.cur=null}
   commit();
+  if(S.blocks.length&&S.blocks.every(x=>x.done)){msg={t:'',w:false};finish()}
 }
 function remeasure(w){mode='p';if(S.cur===null){showBuf();return}snap();const B=S.blocks[S.cur];if(!B.pieces.length)B.w=w;B.r=w;if(B.pieces.length)B.replan=true;msg={t:'残り'+w+'gで組み直しました',w:false};commit();showBuf()}
 $('undo').addEventListener('click',()=>{if(!hist.length)return;S=JSON.parse(hist.pop());msg={t:'1つ戻しました',w:false};mode='p';buf='';showBuf();commit()});
@@ -317,7 +332,20 @@ $('thin').addEventListener('click',()=>{if(S.cur===null)return;snap();const B=S.
 $('pre').addEventListener('click',()=>{if(S.cur===null)return;snap();const B=S.blocks[S.cur];B.pre=!B.pre;if(!B.pieces.length)B.r=B.w;B.replan=true;msg={t:B.pre?'切ってある分を順に量って入れてください':'切り方の指示に戻しました',w:false};commit()});
 $('rmb').addEventListener('click',()=>{mode=mode==='rm'?'p':'rm';buf='';showBuf()});
 $('tbtn').addEventListener('click',()=>{if(!S.t0){S.t0=Date.now();S.pz=0}else if(S.pAt){S.pz+=Date.now()-S.pAt;S.pAt=null}else S.pAt=Date.now();render()});
-$('finb').addEventListener('click',()=>{if(S.t0&&!S.tEnd){if(S.pAt){S.pz+=Date.now()-S.pAt;S.pAt=null}S.tEnd=Date.now()}S.view='done';render()});
+$('finb').addEventListener('click',finish);
+
+/* まとめ：実際の本数に合わせる（±）→ ラベル発行へ引き継ぐ（12/01） */
+function finalCounts(){const{c}=counts();const a=S.fx||{};const F={};for(const g of G)F[g]=a[g]!=null?a[g]:c[g];F.kiri=a.kiri||0;return F}   // S.fx＝合わせた後の本数（上書き）
+$('adj').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const k=t.dataset.ap||t.dataset.am;if(!k)return;
+  const F=finalCounts();const cur=F[k];if(t.dataset.am&&cur<=0)return;snap();S.fx=S.fx||{};S.fx[k]=cur+(t.dataset.ap?1:-1);render()});
+const LABEL_URL='https://sadheeey.github.io/sansui-label/';
+function toLabel(){const F=finalCounts();const parts=G.map(g=>g+':'+F[g]).concat(['kiri:'+F.kiri]);const d=new Date(S.date);
+  const url=LABEL_URL+'#cut='+parts.join(',')+'&day='+d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+  if(vwant)vToggle();
+  if(location.hostname==='sadheeey.github.io'){location.href=url;return}
+  const w=window.open(url,'_blank');if(!w){$('tolabel').textContent='開けませんでした。ここを押して開く';$('tolabel').onclick=()=>{window.open(url,'_blank')}}}
+$('tolabel').addEventListener('click',toLabel);
+function finish(){if(S.t0&&!S.tEnd){if(S.pAt){S.pz+=Date.now()-S.pAt;S.pAt=null}S.tEnd=Date.now()}S.view='done';render()}
 
 /* まとめ */
 $('back').addEventListener('click',()=>{if(S.tEnd&&S.blocks.some(B=>!B.done)){S.pz+=Date.now()-S.tEnd;S.tEnd=null}S.view='cut';S.cur=S.cur??nextBlock();render()});
@@ -325,7 +353,8 @@ $('copy').addEventListener('click',async()=>{const t=$('sum');try{await navigato
 let armed=0;
 function resetBtn(btn,label){
   if(Date.now()-armed>3000){armed=Date.now();btn.textContent='もう一度押すと消えます';setTimeout(()=>btn.textContent=label,3000);return}
-  const[a,b]=base();const keep=S.view==='done';snap();
+  let[a,b]=base();const keep=S.view==='done';snap();
+  if(keep){const F=finalCounts();a=S.carry[160]-S.carry[240]+F[160]-F[240];b=S.carry[180]-S.carry[220]+F[180]-F[220]}
   S=fresh(keep?{160:Math.max(a,0),240:Math.max(-a,0),180:Math.max(b,0),220:Math.max(-b,0)}:S.carry);
   armed=0;btn.textContent=label;msg={t:'',w:false};render();loadCarry()}
 $('reset').addEventListener('click',()=>resetBtn($('reset'),'新しいカットを始める'));
@@ -356,20 +385,27 @@ function vPick(alts){
   const ns=alts.map(toNum).filter(n=>n!==null);
   if(S.view==='setup')return ns.find(n=>n>=300&&n<=1999)??null;
   if(S.view!=='cut')return null;
-  const blk=ns.find(n=>S.blocks.some(B=>!B.done&&B.w===n));
-  if(S.cur===null||(!S.blocks[S.cur].pieces.length&&blk!==undefined&&mode!=='rm'))return blk!==undefined?{pick:blk}:null;
+  const blk=ns.find(n=>n>=400&&S.blocks.some((B,i)=>!B.done&&B.w===n&&i!==S.cur));
+  if(blk!==undefined&&mode!=='rm')return{pick:blk};   // 次の塊は重さを言えば選べる（いつでも）
+  if(S.cur===null)return null;
   const B=S.blocks[S.cur];const r=B.pieces.length?B.r:B.w;
   if(mode==='rm')return ns.find(n=>n>=60&&n<=r+60)??null;
-  const ok=ns.filter(n=>n>=100&&n<=Math.min(r+30,600));
+  const ok=ns.filter(n=>n>=100&&n<=Math.min(r+30,399));
   return ok.find(n=>B.plan&&B.plan.list.includes(cls(n).g))??ok.find(n=>n>=157)??ok[0]??null;
 }
 function vResult(alts){
-  if(S.view==='done')return;
+  if(S.view==='done'){   // まとめ：「ラベル」で発行へ、「切り落とし3」で切り落としの数
+    const cl=s=>String(s).normalize('NFKC').replace(/[\s、。!?！？]/g,'');
+    if(alts.some(a=>/^(ラベル|らべる|ラベル発行|ラベル発行へ|発行|はっこう|印刷|ラベルお願いします|ラベルへ)$/.test(cl(a)))){beep(true);toLabel();return}
+    if(alts.some(a=>/^(違う|ちがう|チガウ|戻す|もどす|戻って)$/.test(cl(a)))){beep(true);$('back').click();$('undo').click();return}
+    for(const a of alts){const m=String(a).normalize('NFKC').match(/(切り落とし|切落し|きりおとし|切り落)(.*)/);if(m){const n=toNum(m[2].replace(/パック|個|こ|つ/g,''));if(n!==null&&n<50){snap();S.fx=S.fx||{};S.fx.kiri=n;beep(true);render();return}}}
+    return}
+  if(S.view==='cut'&&alts.some(a=>/^(カット終了|カット終わり|全部終わり|ぜんぶおわり|終了)$/.test(String(a).replace(/\s/g,'')))){beep(true);finish();return}
   if(alts.some(a=>/違う|ちがう|チガウ|戻す|もどす|消して|けして/.test(a))){if(S.view==='setup'){if(S.blocks.length){snap();S.blocks.pop();render();beep(true)}}else{$('undo').click();beep(true)}return}
   const v=vPick(alts);
   if(v===null){if(alts.some(a=>{const n=toNum(a);return n!==null&&n>=100})){beep(false);msg={t:'聞き取り：'+alts[0]+'（この場面では入れませんでした）',w:true};render()}return}
   beep(true);
-  if(typeof v==='object'){S.cur=S.blocks.findIndex(B=>!B.done&&B.w===v.pick);msg={t:v.pick+'gの塊を選びました',w:false};mode='p';buf='';showBuf();render();return}
+  if(typeof v==='object'){S.cur=S.blocks.findIndex((B,i)=>!B.done&&B.w===v.pick&&i!==S.cur);msg={t:v.pick+'gの塊を選びました',w:false};mode='p';buf='';showBuf();render();return}
   buf='';clearTimeout(tmr);showBuf();
   if(S.view==='setup')addBlock(v);else if(mode==='rm')remeasure(v);else piece(v);
 }
