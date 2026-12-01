@@ -30,7 +30,7 @@ button{font:inherit;min-height:56px;border-radius:12px;border:1px solid var(--li
 <body>
 <div class="v">
   <h1>声で入れる・試し（重さを言うと数字になる）</h1>
-  <div class="st" id="st">マイクを押して「にひゃくなな」のように言ってください</div>
+  <div class="st" id="st">マイクを押して重さを言ってください（「にーにーご」のように1けたずつでもOK）</div>
   <div class="big" id="big">—</div>
   <div class="raw" id="raw"></div>
   <button id="mic">マイク</button>
@@ -44,7 +44,7 @@ button{font:inherit;min-height:56px;border-radius:12px;border:1px solid var(--li
 {
 const $=id=>document.getElementById(id);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const MIN=1,MAX=9999;   // 範囲の制限は一旦なし（2026/12/01 北村さん）
+const MIN=100,MAX=1999;   // 重さの範囲の制限はなし。3〜4けたの数だけ受け付け、話し声（「いく」→9 など）が入らないようにする
 let rec=null,on=false,vals=[],tries=0,miss=0,lines=[];
 function st(t,ng){$('st').textContent=t;$('st').className='st'+(ng?' ng':'')}
 function addLog(t){lines.unshift(new Date().toTimeString().slice(0,8)+' '+t);$('log').textContent=lines.slice(0,60).join('\n')}
@@ -54,9 +54,9 @@ function sum(){$('sum').textContent='入った '+vals.length+'回／聞き取り
 const KD={'〇':0,'零':0,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
 const KANA=[['きゅうひゃく','九百'],['はっぴゃく','八百'],['ななひゃく','七百'],['ろっぴゃく','六百'],['ごひゃく','五百'],['よんひゃく','四百'],['さんびゃく','三百'],['にひゃく','二百'],['ひゃく','百'],['せん','千'],
  ['きゅうじゅう','九十'],['はちじゅう','八十'],['はっじゅう','八十'],['ななじゅう','七十'],['しちじゅう','七十'],['ろくじゅう','六十'],['ごじゅう','五十'],['よんじゅう','四十'],['さんじゅう','三十'],['にじゅう','二十'],['じゅう','十'],
- ['いち','一'],['なな','七'],['しち','七'],['はち','八'],['きゅう','九'],['よん','四'],['さん','三'],['ろく','六'],['ゼロ','〇'],['ぜろ','〇'],['れい','〇'],['に','二'],['ご','五'],['し','四'],['く','九']];
+ ['いち','一'],['なな','七'],['しち','七'],['はち','八'],['きゅう','九'],['よん','四'],['さん','三'],['ろく','六'],['ゼロ','〇'],['ぜろ','〇'],['れい','〇'],['まる','〇'],['に','二'],['ご','五'],['し','四'],['く','九']];
 function toNum(s){
-  s=String(s).normalize('NFKC').replace(/[\s,、。gｇグラムぐらむ]/g,'');
+  s=String(s).normalize('NFKC').replace(/[\s,、。・ー〜gｇグラムぐらむ]/g,'');
   let m=s.match(/\d+/);if(m)return parseInt(m[0],10);
   s=s.replace(/[ァ-ン]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
   for(const[a,b]of KANA)s=s.split(a).join(b);
@@ -87,7 +87,7 @@ function start(){
     if(alts.some(isUndo)){undo();addLog('「'+alts[0]+'」→ 1つ消す');sum();return}
     let hit=null;for(const a of alts){const n=toNum(a);if(n!==null&&n>=MIN&&n<=MAX){hit=n;break}}
     if(hit!==null){vals.push(hit);show(hit);beep(true);st(hit+' を入れました');addLog('「'+alts[0]+'」→ '+hit)}
-    else{miss++;beep(false);st('数字として入れられませんでした。もう一度どうぞ',true);addLog('「'+alts.join('／')+'」→ 入れず')}
+    else{miss++;beep(false);st('数字として入れられませんでした（3〜4けたの数だけ入ります）。もう一度どうぞ',true);addLog('「'+alts.join('／')+'」→ 入れず')}
     sum();
   };
   rec.onerror=e=>{addLog('エラー：'+e.error);if(e.error==='not-allowed'||e.error==='service-not-allowed'){st('マイクが許可されていません。Safariの設定でマイクを許可し、Siriをオンにしてください',true);stopAll()}else st('聞き取れませんでした（'+e.error+'）',true)};
