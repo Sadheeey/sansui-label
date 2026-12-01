@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>声で入れる・試し</title>
+<!-- 【山水】ベーコンカット 声で入れる試し（2026/12/01・置き場 #29）。iPhone は Safari のタブで開く（ホーム画面のアプリ形では使えない・Siri をオン） -->
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121212);--ink:light-dark(#151515,#f2f2f2);--sub:light-dark(#5c5c5c,#a8a8a8);--soft:light-dark(#f2f2f2,#1e1e1e);--line:light-dark(#e0e0e0,#2c2c2c);--ac:light-dark(#b42318,#ff6b5e);--ok:#2e7d32}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans JP",system-ui,sans-serif}
+.v{max-width:640px;height:100dvh;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:8px}
+h1{font-size:16px;font-weight:500;color:var(--sub);margin:0}
+.st{font-size:15px;color:var(--sub);min-height:24px}
+.st.ng{color:var(--ac)}
+.big{flex:none;display:flex;align-items:center;justify-content:center;min-height:160px;border-radius:12px;background:var(--soft);font-size:96px;font-weight:700;font-variant-numeric:tabular-nums}
+.big.new{outline:3px solid var(--ok)}
+.raw{font-size:14px;color:var(--sub);min-height:20px}
+button{font:inherit;min-height:56px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:18px;touch-action:manipulation}
+#mic{min-height:120px;font-size:26px;font-weight:700;background:var(--ac);border-color:var(--ac);color:#fff}
+#mic.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tg{display:flex;align-items:center;gap:8px;font-size:15px}
+.tg input{width:24px;height:24px}
+.log{flex:1;min-height:0;overflow:auto;font-size:14px;background:var(--soft);border-radius:8px;padding:8px;white-space:pre-line}
+.sum{font-size:15px}
+</style>
+</head>
+<body>
+<div class="v">
+  <h1>声で入れる・試し（重さを言うと数字になる）</h1>
+  <div class="st" id="st">マイクを押して「にひゃくなな」のように言ってください</div>
+  <div class="big" id="big">—</div>
+  <div class="raw" id="raw"></div>
+  <button id="mic">マイク</button>
+  <div class="row"><button id="ng">違う（1つ消す）</button><button id="copy">結果をコピー</button></div>
+  <label class="tg"><input type="checkbox" id="auto" checked>入ったら自動で次を聞く</label>
+  <label class="tg"><input type="checkbox" id="beep" checked>入ったら「ピッ」と鳴らす</label>
+  <div class="sum" id="sum"></div>
+  <div class="log" id="log"></div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const MIN=140,MAX=300;   // ありえない数字は入れずに聞き直す
+let rec=null,on=false,vals=[],tries=0,miss=0,lines=[];
+function st(t,ng){$('st').textContent=t;$('st').className='st'+(ng?' ng':'')}
+function addLog(t){lines.unshift(new Date().toTimeString().slice(0,8)+' '+t);$('log').textContent=lines.slice(0,60).join('\n')}
+function sum(){$('sum').textContent='入った '+vals.length+'回／聞き取り '+tries+'回（入らなかった '+miss+'回）'}
+
+/* 日本語の数を数字に（207・二百七・にひゃくなな・二〇七 など） */
+const KD={'〇':0,'零':0,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+const KANA=[['きゅうひゃく','九百'],['はっぴゃく','八百'],['ななひゃく','七百'],['ろっぴゃく','六百'],['ごひゃく','五百'],['よんひゃく','四百'],['さんびゃく','三百'],['にひゃく','二百'],['ひゃく','百'],['せん','千'],
+ ['きゅうじゅう','九十'],['はちじゅう','八十'],['はっじゅう','八十'],['ななじゅう','七十'],['しちじゅう','七十'],['ろくじゅう','六十'],['ごじゅう','五十'],['よんじゅう','四十'],['さんじゅう','三十'],['にじゅう','二十'],['じゅう','十'],
+ ['いち','一'],['なな','七'],['しち','七'],['はち','八'],['きゅう','九'],['よん','四'],['さん','三'],['ろく','六'],['ゼロ','〇'],['ぜろ','〇'],['れい','〇'],['に','二'],['ご','五'],['し','四'],['く','九']];
+function toNum(s){
+  s=String(s).normalize('NFKC').replace(/[\s,、。gｇグラムぐらむ]/g,'');
+  let m=s.match(/\d+/);if(m)return parseInt(m[0],10);
+  s=s.replace(/[ァ-ン]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
+  for(const[a,b]of KANA)s=s.split(a).join(b);
+  s=s.replace(/[^〇零一二三四五六七八九十百千]/g,'');if(!s)return null;
+  if(!/[十百千]/.test(s)){let n=0;for(const c of s)n=n*10+KD[c];return n}
+  let total=0,cur=0;
+  for(const c of s){
+    if(c in KD)cur=KD[c];
+    else{const u=c==='千'?1000:c==='百'?100:10;total+=(cur||1)*u;cur=0}
+  }
+  return total+cur;
+}
+/* 「違う」「戻す」で1つ消す */
+function isUndo(s){return /違う|ちがう|チガウ|戻す|もどす|消して|けして/.test(s)}
+
+let actx=null;
+function beep(ok){if(!$('beep').checked)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=ok?1320:330;g.gain.value=.15;o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+(ok?.12:.3))}catch(e){}}
+
+function show(n){$('big').textContent=n;$('big').classList.remove('new');void $('big').offsetWidth;$('big').classList.add('new')}
+
+function start(){
+  if(!SR){st('この端末・ブラウザは声の入力に対応していません（iPhoneはSafariのタブで開く・Siriをオン）',true);return}
+  rec=new SR();rec.lang='ja-JP';rec.continuous=false;rec.interimResults=false;rec.maxAlternatives=5;
+  rec.onstart=()=>{on=true;$('mic').classList.add('on');$('mic').textContent='聞いています…（押すと止める）';st('どうぞ')};
+  rec.onresult=e=>{
+    tries++;const alts=[];const r=e.results[e.results.length-1];for(let i=0;i<r.length;i++)alts.push(r[i].transcript);
+    $('raw').textContent='聞こえた言葉：'+alts.join('／');
+    if(alts.some(isUndo)){undo();addLog('「'+alts[0]+'」→ 1つ消す');sum();return}
+    let hit=null;for(const a of alts){const n=toNum(a);if(n!==null&&n>=MIN&&n<=MAX){hit=n;break}}
+    if(hit!==null){vals.push(hit);show(hit);beep(true);st(hit+' を入れました');addLog('「'+alts[0]+'」→ '+hit)}
+    else{miss++;beep(false);st('数字として入れられませんでした。もう一度どうぞ（'+MIN+'〜'+MAX+'gの範囲だけ受け付け）',true);addLog('「'+alts.join('／')+'」→ 入れず')}
+    sum();
+  };
+  rec.onerror=e=>{addLog('エラー：'+e.error);if(e.error==='not-allowed'||e.error==='service-not-allowed'){st('マイクが許可されていません。Safariの設定でマイクを許可し、Siriをオンにしてください',true);stopAll()}else st('聞き取れませんでした（'+e.error+'）',true)};
+  rec.onend=()=>{on=false;$('mic').classList.remove('on');$('mic').textContent='マイク';
+    if(want&&$('auto').checked)setTimeout(()=>{if(want)try{start()}catch(e){addLog('再開できず：'+e.message)}},250)};
+  try{rec.start()}catch(e){st('始められませんでした：'+e.message,true)}
+}
+let want=false;
+function stopAll(){want=false;if(rec)try{rec.abort()}catch(e){}}
+$('mic').addEventListener('click',()=>{if(on||want){stopAll();st('止めました')}else{want=true;start()}});
+function undo(){if(!vals.length){st('消すものがありません');return}const v=vals.pop();$('big').textContent=vals.length?vals[vals.length-1]:'—';beep(true);st(v+' を消しました')}
+$('ng').addEventListener('click',()=>{undo();addLog('ボタン → 1つ消す');sum()});
+$('copy').addEventListener('click',async()=>{const t='声の試し '+new Date().toLocaleString('ja-JP')+'\n'+navigator.userAgent+'\n'+$('sum').textContent+'\n'+lines.slice().reverse().join('\n');try{await navigator.clipboard.writeText(t);st('コピーしました。チャットに貼ってください')}catch(e){st('コピーできませんでした',true)}});
+if(!SR)st('この端末・ブラウザは声の入力に対応していません（iPhoneはSafariのタブで開く・Siriをオン）',true);
+sum();
+window.__toNum=toNum;
+}
+</script>
+</body>
+</html>
