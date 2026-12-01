@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ベーコンカット</title>
-<!-- 【山水】ベーコンカット（⑩ 11/25・切り方 11/30）。元はベーコンカットのチャットで作った Claude の中の画面（https://claude.ai/artifact/81QvW8jQuiSbRRUAF9GXik ）。
+<!-- 【山水】ベーコンカット（⑩ 11/25・切り方 11/30・声 12/01）。元はベーコンカットのチャットで作った Claude の中の画面（https://claude.ai/artifact/81QvW8jQuiSbRRUAF9GXik ）。
      sansui-label に bacon.html として置く。繰り越しは受付（ラベル発行の Apps Script）の zk_data から読む。
      受付の住所が入っていない（Claude の中で開いた）ときだけ、これまでどおり明細一覧表「ベーコン在庫」を直接読む。
      カットの計算・画面は Claude の中の画面と同じ（11/30 等分中心）。違うのは繰り越しの読み先だけ -->
@@ -28,6 +28,7 @@ button:disabled{opacity:.4}
 button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 button.pri{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:700}
 button.s{min-height:40px;font-size:14px;padding:0 12px;color:var(--sub)}
+button.vc.on{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:700}
 .lab{font-size:13px;color:var(--sub)}
 .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .top h1{font-size:16px;font-weight:500;margin:0;color:var(--sub)}
@@ -84,7 +85,7 @@ button.s{min-height:40px;font-size:14px;padding:0 12px;color:var(--sub)}
 <body>
 
 <div class="view" id="vSetup">
-  <div class="top"><h1>ベーコンカット・準備</h1><button class="s" id="reset1">やり直す</button></div>
+  <div class="top"><h1>ベーコンカット・準備</h1><div class="tm"><button class="s vc" id="vc1">声で入れる</button><button class="s" id="reset1">やり直す</button></div></div>
   <div class="lab">繰り越し（在庫カウンターの生ベーコンから自動で読み込み）</div>
   <div class="cline" id="cline">在庫を読み込み中…</div>
   <div class="cr" id="carry" hidden></div>
@@ -96,7 +97,7 @@ button.s{min-height:40px;font-size:14px;padding:0 12px;color:var(--sub)}
 </div>
 
 <div class="view" id="vCut" hidden>
-  <div class="top"><div class="tm"><span id="clock">0:00</span><button class="s" id="tbtn">中断</button><span class="lab" id="left"></span></div><button class="s" id="finb">終わる</button></div>
+  <div class="top"><div class="tm"><span id="clock">0:00</span><button class="s" id="tbtn">中断</button><span class="lab" id="left"></span></div><div class="tm"><button class="s vc" id="vc2">声</button><button class="s" id="finb">終わる</button></div></div>
   <div class="cnt" id="cnt"></div>
   <div class="bals" id="bals"></div>
   <div class="pick" id="pick"></div>
@@ -329,6 +330,63 @@ function resetBtn(btn,label){
   armed=0;btn.textContent=label;msg={t:'',w:false};render();loadCarry()}
 $('reset').addEventListener('click',()=>resetBtn($('reset'),'新しいカットを始める'));
 $('reset1').addEventListener('click',()=>resetBtn($('reset1'),'やり直す'));
+/* 声で入れる（2026/12/01・置き場 #29）。量った重さを言うと入る。「にーにーご」のような1けたずつでもよい。「違う」「戻す」で1つ戻す */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const KD={'〇':0,'零':0,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+const KANA=[['いっせん','千'],['きゅうひゃく','九百'],['はっぴゃく','八百'],['ななひゃく','七百'],['ろっぴゃく','六百'],['ごひゃく','五百'],['よんひゃく','四百'],['さんびゃく','三百'],['にひゃく','二百'],['ひゃく','百'],['せん','千'],
+ ['きゅうじゅう','九十'],['はちじゅう','八十'],['はっじゅう','八十'],['ななじゅう','七十'],['しちじゅう','七十'],['ろくじゅう','六十'],['ごじゅう','五十'],['よんじゅう','四十'],['さんじゅう','三十'],['にじゅう','二十'],['じゅう','十'],
+ ['いち','一'],['なな','七'],['しち','七'],['はち','八'],['きゅう','九'],['よん','四'],['さん','三'],['ろく','六'],['ゼロ','〇'],['ぜろ','〇'],['れい','〇'],['まる','〇'],['に','二'],['ご','五'],['し','四'],['く','九']];
+function toNum(s){
+  s=String(s).normalize('NFKC').replace(/[\s,、。・ー〜gｇグラムぐらむ]/g,'').replace(/です|くらい|ぐらい|約|やく/g,'');
+  const m=s.match(/\d+/);if(m)return s.replace(/\d+/,'').length>0?null:parseInt(m[0],10);  // 数字のほかに言葉が多いもの（「120円の」など）は雑談として捨てる
+  s=s.replace(/[ァ-ン]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
+  for(const[a,b]of KANA)s=s.split(a).join(b);
+  if(s.replace(/[〇零一二三四五六七八九十百千]/g,'').length>0)return null;  // 「三百円」「ありがとうございます」など
+  s=s.replace(/[^〇零一二三四五六七八九十百千]/g,'');if(!s)return null;
+  if(!/[十百千]/.test(s)){let n=0;for(const c of s)n=n*10+KD[c];return n}
+  let total=0,cur=0;for(const c of s){if(c in KD)cur=KD[c];else{const u=c==='千'?1000:c==='百'?100:10;total+=(cur||1)*u;cur=0}}
+  return total+cur;
+}
+let actx=null;
+function beep(ok){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=ok?1320:330;g.gain.value=.15;o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+(ok?.12:.3))}catch(e){}}
+let vrec=null,vwant=false,von=false,vfail=0;
+function vBtns(){for(const id of ['vc1','vc2']){const b=$(id);b.classList.toggle('on',vwant);b.textContent=id==='vc1'?(vwant?'声 聞いています':'声で入れる'):(vwant?'声 ON':'声')}}
+/* 今の場面でありえる数字だけを選ぶ（聞き取り候補の中から） */
+function vPick(alts){
+  const ns=alts.map(toNum).filter(n=>n!==null);
+  if(S.view==='setup')return ns.find(n=>n>=300&&n<=1999)??null;
+  if(S.view!=='cut')return null;
+  const blk=ns.find(n=>S.blocks.some(B=>!B.done&&B.w===n));
+  if(S.cur===null||(!S.blocks[S.cur].pieces.length&&blk!==undefined&&mode!=='rm'))return blk!==undefined?{pick:blk}:null;
+  const B=S.blocks[S.cur];const r=B.pieces.length?B.r:B.w;
+  if(mode==='rm')return ns.find(n=>n>=60&&n<=r+60)??null;
+  const ok=ns.filter(n=>n>=100&&n<=Math.min(r+30,600));
+  return ok.find(n=>B.plan&&B.plan.list.includes(cls(n).g))??ok.find(n=>n>=157)??ok[0]??null;
+}
+function vResult(alts){
+  if(S.view==='done')return;
+  if(alts.some(a=>/違う|ちがう|チガウ|戻す|もどす|消して|けして/.test(a))){if(S.view==='setup'){if(S.blocks.length){snap();S.blocks.pop();render();beep(true)}}else{$('undo').click();beep(true)}return}
+  const v=vPick(alts);
+  if(v===null){if(alts.some(a=>{const n=toNum(a);return n!==null&&n>=100})){beep(false);msg={t:'聞き取り：'+alts[0]+'（この場面では入れませんでした）',w:true};render()}return}
+  beep(true);
+  if(typeof v==='object'){S.cur=S.blocks.findIndex(B=>!B.done&&B.w===v.pick);msg={t:v.pick+'gの塊を選びました',w:false};mode='p';buf='';showBuf();render();return}
+  buf='';clearTimeout(tmr);showBuf();
+  if(S.view==='setup')addBlock(v);else if(mode==='rm')remeasure(v);else piece(v);
+}
+function vStart(){
+  if(!SR){msg={t:'この端末・ブラウザは声の入力に対応していません',w:true};vwant=false;vBtns();render();if(S.view==='setup')setLine('この端末・ブラウザは声の入力に対応していません',true);return}
+  const me=new SR();vrec=me;me.lang='ja-JP';me.continuous=false;me.interimResults=false;me.maxAlternatives=5;
+  me.onstart=()=>{if(me!==vrec)return;von=true};
+  me.onresult=e=>{if(me!==vrec)return;vfail=0;const r=e.results[e.results.length-1];const alts=[];for(let i=0;i<r.length;i++)alts.push(r[i].transcript);vResult(alts)};
+  me.onerror=e=>{if(me!==vrec)return;
+    const hard=['not-allowed','service-not-allowed','audio-capture','language-not-supported'].includes(e.error);
+    if(e.error!=='no-speech'&&e.error!=='aborted')vfail++;
+    if(hard||vfail>=5){vwant=false;vBtns();const t=hard?'マイクが使えません（ブラウザでマイクを許可してください）':'声の聞き取りが続けて失敗したので止めました（'+e.error+'）。もう一度「声」を押してください';msg={t,w:true};render();if(S.view==='setup')setLine(t,true)}};
+  me.onend=()=>{if(me!==vrec)return;von=false;if(vwant)setTimeout(()=>{if(vwant&&!von&&me===vrec)try{vStart()}catch(e){}},vfail?1000*vfail:250)};
+  try{me.start()}catch(e){}
+}
+function vToggle(){vwant=!vwant;vBtns();if(vwant){vfail=0;if(vrec)try{vrec.abort()}catch(e){}vrec=null;von=false;vStart()}else if(vrec){try{vrec.abort()}catch(e){}vrec=null;von=false}}
+$('vc1').addEventListener('click',vToggle);$('vc2').addEventListener('click',vToggle);
 setInterval(()=>{if(S.view==='cut'&&S.t0&&!S.tEnd&&!S.pAt)$('clock').textContent=fmt(elapsed())},1000);
 /* 繰り越しを読む（⑩ 11/25）
    1) 受付の zk_data（在庫カウンターと同じ数）。生ベーコン＝品目ID BACON、rows の spec（160〜240）と n
