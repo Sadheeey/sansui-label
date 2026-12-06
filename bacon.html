@@ -135,6 +135,20 @@ button.vc.on{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:
 const G=[160,180,200,220,240];
 const PL={160:[157,176],180:[177,195],200:[196,214],220:[216,235],240:[236,250]};
 const cen=g=>(PL[g][0]+PL[g][1])/2;
+/* 狙う重さ（12/06 北村さん）：160は規格外に落ちないよう180寄り、240は切り落としが増えないよう220寄りで切る。ほかは真ん中 */
+const AIM={160:172,180:186,200:205,220:225,240:239};
+/* 下限ぎりぎりを避ける：1本あたり下に何g余裕がほしいか（160は外れると規格外なので大きく）。上は240だけ削れば済むので小さく */
+const LOWNEED={160:10,180:6,200:6,220:6,240:5},HIGHNEED={160:3,180:3,200:3,220:3,240:1};
+/* 端数の1本の目安：本体を狙う重さにそろえ、160は172寄り・240は239寄りへ。ただし残りが規格どおりに切れる範囲（tmin〜tmax）の中に収める */
+function oddTarget(odd,main,m,r){
+  const tmax=Math.min(PL[odd][1],r-m*PL[main][0]),tmin=Math.max(PL[odd][0],r-m*PL[main][1]);
+  let t=r-m*AIM[main];if(odd==160)t=Math.max(t,AIM[160]-4);if(odd==240)t=Math.min(t,AIM[240]+4);
+  const lo=Math.max(PL[odd][0]+3,tmin+1),hi=Math.min(PL[odd][1]-3,tmax-1);
+  return lo<=hi?Math.min(Math.max(t,lo),hi):(tmin+tmax)/2}
+function margin(o,w){const main=o.odd?o.list.find(g=>g!==o.odd):o.list[0];if(!main)return 0;const k=o.list.filter(g=>g===main).length;
+  const rest=o.odd?w-oddTarget(o.odd,main,k,w):w;
+  const avg=rest/k,lo=avg-PL[main][0],hi=(main==240?255:PL[main][1])-avg;
+  return 3*Math.max(0,LOWNEED[main]-lo)+Math.max(0,HIGHNEED[main]-hi)}
 const KEY='sansui-bacon-cut-v3';
 const $=id=>document.getElementById(id);
 let S=load()||fresh({160:0,180:2,220:0,240:0});
@@ -183,7 +197,7 @@ function opts(w,md){
   for(const o of res){const n2=o.list.filter(g=>g==200).length;const big=md==='big';
     const ne=o.list.filter(g=>g==160||(!big&&g==240)).length;const nl=o.list.filter(g=>g==220||g==240).length;
     const k=o.odd?o.list.length-1:o.list.length;const sp=o.odd?({1:1,2:3,3:30,4:3,5:12,6:12}[k]||10):({1:0,2:0,3:4,4:0,5:2,6:4,7:8}[k]||8);
-    o.sc=n2*(big?4:10)-ne*6+Math.min(o.sl,8)*.6-sp-(o.fb?50:0)+(big?nl*4-(o.list.length>=6?40:o.list.length==5?8:0):0)}
+    o.sc=n2*(big?4:10)-ne*9+Math.min(o.sl,8)*.6-sp-(o.fb?50:0)-(o.fb?0:margin(o,w))+(big?nl*4-(o.list.length>=6?40:o.list.length==5?8:0):0)}
   oc.set(ck,res);return res;
 }
 function optsB(B,w){const all=opts(w,mdOf(B));if(B.fixN>0&&B.pieces.length){const f=all.filter(o=>o.list.length==B.fixN&&!o.fb);if(f.length)return f}return all}
@@ -225,7 +239,7 @@ function instr(B){
   else if(ks.length==1){ins=shape(k)+' → '+L[0]+'×'+k;sub='1本 約'+Math.round(r/k)+'g'}
   else if(ks.length==2&&(t[ks[0]]==1||t[ks[1]]==1)){
     const odd=t[ks[0]]==1&&!(t[ks[1]]==1&&B.plan.odd==ks[1])?ks[0]:ks[1];const main=ks[0]==odd?ks[1]:ks[0];const m=t[main];
-    const tt=Math.round(Math.min(Math.max(r-m*cen(main),PL[odd][0]+3),PL[odd][1]-3));
+    const tt=Math.round(oddTarget(odd,main,m,r));
     const tmax=Math.min(PL[odd][1],r-m*PL[main][0]),tmin=Math.max(PL[odd][0],r-m*PL[main][1]);
     const up=tmax>=PL[odd][1]-1,dn=tmin<=PL[odd][0]+1;
     const hint=up&&dn?'':up?'（↑大きめ）':dn?'（↓小さめ）':'（→ちょうど）';
