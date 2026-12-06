@@ -87,6 +87,7 @@ button.vc.on{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:
 .aj span{font-size:12px;color:var(--sub)}
 .aj.ch b{color:var(--ac)}
 #sum{flex:0 1 auto;min-height:72px;max-height:22dvh}
+#vDone{overflow-y:auto}
 @media(max-height:680px){#ins{font-size:22px}.cell b{font-size:17px}.disp b{font-size:32px}.disp{min-height:48px}}
 </style>
 </head>
@@ -125,7 +126,7 @@ button.vc.on{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:
   <div class="adj" id="adj"></div>
   <textarea id="sum" readonly></textarea>
   <button class="pri big" id="tolabel">ラベル発行へ（この数を引き継ぐ）</button>
-  <div class="row"><button class="grow" id="copy">コピー</button><button class="grow" id="reset">新しいカットを始める</button></div>
+  <div class="row"><button class="grow" id="copy">コピー</button><button class="grow" id="reset">新しいカットを始める（2回押す）</button></div>
   <div class="note">重さは3けた（塊は1000g以上なら4けた）押すと自動で決定。100g未満のときだけ「決定」。<br>規格：160＝157〜176／180＝177〜195／200＝196〜214（215は約10g削って200）／220＝216〜235／240＝236〜255（256以上は削って240）／157未満は規格外。</div>
 </div>
 
@@ -137,6 +138,10 @@ const cen=g=>(PL[g][0]+PL[g][1])/2;
 const KEY='sansui-bacon-cut-v3';
 const $=id=>document.getElementById(id);
 let S=load()||fresh({160:0,180:2,220:0,240:0});
+/* 前のカットをラベル発行へ引き継いだ後・前の日に終わったカットは、開いたら新しいカットから始める（12/06） */
+{const today=new Date().toDateString(),old=new Date(S.date).toDateString()!==today;
+ const fin=S.view==='done'||(S.blocks.length&&S.blocks.every(B=>B.done));
+ if(S.sent||(old&&(fin||!S.blocks.length))){try{localStorage.setItem(KEY+'-last',JSON.stringify(S))}catch(e){}S=fresh(S.carry)}}
 let hist=[];
 let msg={t:'',w:false};
 let buf='',mode='p',loading=false,lastInv='';
@@ -342,6 +347,7 @@ const LABEL_URL='https://sadheeey.github.io/sansui-label/';
 function toLabel(){const F=finalCounts();const parts=G.map(g=>g+':'+F[g]).concat(['kiri:'+F.kiri]);const d=new Date(S.date);
   const url=LABEL_URL+'#cut='+parts.join(',')+'&day='+d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
   if(vwant)vToggle();
+  S.sent=true;save();   // 戻ってきたら新しいカットから始まる
   if(location.hostname==='sadheeey.github.io'){location.href=url;return}
   const w=window.open(url,'_blank');if(!w){$('tolabel').textContent='開けませんでした。ここを押して開く';$('tolabel').onclick=()=>{window.open(url,'_blank')}}}
 $('tolabel').addEventListener('click',toLabel);
@@ -357,7 +363,7 @@ function resetBtn(btn,label){
   if(keep){const F=finalCounts();a=S.carry[160]-S.carry[240]+F[160]-F[240];b=S.carry[180]-S.carry[220]+F[180]-F[220]}
   S=fresh(keep?{160:Math.max(a,0),240:Math.max(-a,0),180:Math.max(b,0),220:Math.max(-b,0)}:S.carry);
   armed=0;btn.textContent=label;msg={t:'',w:false};render();loadCarry()}
-$('reset').addEventListener('click',()=>resetBtn($('reset'),'新しいカットを始める'));
+$('reset').addEventListener('click',()=>resetBtn($('reset'),'新しいカットを始める（2回押す）'));
 $('reset1').addEventListener('click',()=>resetBtn($('reset1'),'やり直す'));
 /* 声で入れる（2026/12/01・置き場 #29）。量った重さを言うと入る。「にーにーご」のような1けたずつでもよい。「違う」「戻す」で1つ戻す */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
