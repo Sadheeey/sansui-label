@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ベーコンカット</title>
-<!-- 【山水】ベーコンカット（⑩ 11/25・切り方 11/30・声 12/01・ラベルへ引き継ぎ 12/01）。元はベーコンカットのチャットで作った Claude の中の画面（https://claude.ai/artifact/81QvW8jQuiSbRRUAF9GXik ）。
+<!-- 2026-12-06 カットの記録を記録専用の係へ送る（ラベル発行へのとき）。 【山水】ベーコンカット（⑩ 11/25・切り方 11/30・声 12/01・ラベルへ引き継ぎ 12/01）。元はベーコンカットのチャットで作った Claude の中の画面（https://claude.ai/artifact/81QvW8jQuiSbRRUAF9GXik ）。
      sansui-label に bacon.html として置く。繰り越しは受付（ラベル発行の Apps Script）の zk_data から読む。
      受付の住所が入っていない（Claude の中で開いた）ときだけ、これまでどおり明細一覧表「ベーコン在庫」を直接読む。
      カットの計算・画面は Claude の中の画面と同じ（11/30 等分中心）。違うのは繰り越しの読み先だけ -->
@@ -332,7 +332,7 @@ function piece(w){
   if(S.cur===null)return;
   const B=S.blocks[S.cur];snap();if(S.pAt){S.pz+=Date.now()-S.pAt;S.pAt=null}
   if(!B.pieces.length)B.r=B.w;
-  const c=cls(w);B.pieces.push({w,g:c.g,trim:c.trim});B.r-=w;
+  const c=cls(w);B.pieces.push({w,g:c.g,trim:c.trim,t:Date.now(),rb:Math.round(B.r),pl:B.pre?[]:[...B.plan.list],fx:B.fixN||0});B.r-=w;   // t〜fx はカットの記録用（12/06）
   const idx=B.pre?-2:B.plan.list.indexOf(c.g);
   if(idx===-2){B.replan=true;if(B.r<60){B.replan=false;B.plan.list=[];B.done=true}}
   else if(idx>=0){const wasOdd=B.plan.odd&&B.plan.odd===c.g;B.plan.list.splice(idx,1);if(wasOdd||!B.plan.list.includes(B.plan.odd))B.plan.odd=null;if(wasOdd){B.plan.eq0=true;B.plan.p0=B.pieces.length;B.plan.n0=B.plan.list.length}if(B.plan.list.length&&!fits(B.plan.list,B.r))B.replan=true}else B.replan=true;
@@ -358,12 +358,31 @@ function finalCounts(){const{c}=counts();const a=S.fx||{};const F={};for(const g
 $('adj').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const k=t.dataset.ap||t.dataset.am;if(!k)return;
   const F=finalCounts();const cur=F[k];if(t.dataset.am&&cur<=0)return;snap();S.fx=S.fx||{};S.fx[k]=cur+(t.dataset.ap?1:-1);render()});
 const LABEL_URL='https://sadheeey.github.io/sansui-label/';
+/* カットの記録（12/06）…「ラベル発行へ」のとき、Claudeが見る記録用の係（ラベル発行の受付とは別）へ送る。
+   送れなかった分はこの端末に残し、次に開いたとき送り直す。同じカット（開始時刻が同じ）を送り直すと、係は前の記録を書き換える */
+const LOG_URL='https://script.google.com/macros/s/AKfycby50KRgq9FhzqUkcBBl8CE9NfsTApVRYjCoaeG6K2OqJN2NEVaCbbqRjQl_iElzcAtf/exec';const LOGQ=KEY+'-logq';const VER='2026-12-06';
+function logQ(){try{const q=JSON.parse(localStorage.getItem(LOGQ)||'[]');return Array.isArray(q)?q:[]}catch(e){return[]}}
+function setQ(q){try{localStorage.setItem(LOGQ,JSON.stringify(q.slice(-10)))}catch(e){}}
+function dropQ(id){setQ(logQ().filter(x=>x&&x.id!==id))}
+function cutRecord(){const F=finalCounts();const{c,outs}=counts();const d=new Date(S.date);
+  return{action:'cut_log',id:'c'+d.getTime().toString(36),ver:VER,start:S.date,day:d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(),
+    carry:S.carry,counts:{160:c[160],180:c[180],200:c[200],220:c[220],240:c[240]},final:F,outs,ms:elapsed(),
+    blocks:S.blocks.map(B=>({w:B.w,thin:!!B.thin,pre:!!B.pre,done:!!B.done,pieces:B.pieces}))}}
+function sendLog(rec){if(LOG_URL.indexOf('__')===0)return Promise.resolve(false);
+  let body;try{body=JSON.stringify(rec)}catch(e){return Promise.resolve(false)}
+  try{return fetch(LOG_URL,{method:'POST',keepalive:body.length<60000,headers:{'Content-Type':'text/plain;charset=utf-8'},body}).then(r=>r.json()).then(j=>!!(j&&j.ok),()=>false)}catch(e){return Promise.resolve(false)}}   // 係が ok を返したときだけ送れた扱い
+async function flushLog(){const q=logQ();if(!q.length)return;const sent=[];
+  for(const r of q){if(r&&r.id&&await sendLog(r))sent.push(r.id)}
+  if(sent.length)setQ(logQ().filter(x=>x&&!sent.includes(x.id)))}
 function toLabel(){const F=finalCounts();const parts=G.map(g=>g+':'+F[g]).concat(['kiri:'+F.kiri]);const d=new Date(S.date);
   const url=LABEL_URL+'#cut='+parts.join(',')+'&day='+d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
   if(vwant)vToggle();
+  let rec=null;try{rec=cutRecord();setQ(logQ().filter(x=>x&&x.id!==rec.id).concat([rec]))}catch(e){}
   S.sent=true;save();   // 戻ってきたら新しいカットから始まる
-  if(location.hostname==='sadheeey.github.io'){location.href=url;return}
-  const w=window.open(url,'_blank');if(!w){$('tolabel').textContent='開けませんでした。ここを押して開く';$('tolabel').onclick=()=>{window.open(url,'_blank')}}}
+  if(location.hostname==='sadheeey.github.io'){let gone=false;const go=()=>{if(gone)return;gone=true;location.href=url};
+    if(rec)sendLog(rec).then(ok=>{if(ok)dropQ(rec.id);go()});setTimeout(go,rec?1500:0);return}
+  const w=window.open(url,'_blank');if(!w){$('tolabel').textContent='開けませんでした。ここを押して開く';$('tolabel').onclick=()=>{window.open(url,'_blank')}}
+  if(rec)sendLog(rec).then(ok=>{if(ok)dropQ(rec.id)})}
 $('tolabel').addEventListener('click',toLabel);
 function finish(){if(S.t0&&!S.tEnd){if(S.pAt){S.pz+=Date.now()-S.pAt;S.pAt=null}S.tEnd=Date.now()}S.view='done';render()}
 
@@ -492,6 +511,7 @@ async function loadCarry(){
 }
 if(S.blocks.length)recompute();showBuf();render();
 if(S.view==='setup')loadCarry();
+setTimeout(flushLog,3000);
 }
 </script>
 </body>
