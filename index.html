@@ -153,7 +153,7 @@ function clampN(v){ v = parseInt(han(v), 10); if (!isFinite(v) || v < 0) v = 0; 
 function store(k, v){ try { if (v === undefined) return localStorage.getItem('label:' + k); localStorage.setItem('label:' + k, v); } catch (e) { return null; } }
 
 // 受付を呼ぶ：Apps Script の中で開いたときは google.script.run、別ページのときは fetch
-var FN = { ui_data: 'uiData', ui_enqueue: 'uiEnqueue', ui_status: 'uiStatus', ui_cancel: 'uiCancel', ui_unstock: 'uiUnstock', ui_pending: 'uiPending', ui_decide: 'uiDecide' };
+var FN = { ui_data: 'uiData', ui_enqueue: 'uiEnqueue', ui_status: 'uiStatus', ui_cancel: 'uiCancel', ui_unstock: 'uiUnstock', ui_pending: 'uiPending', ui_decide: 'uiDecide', ui_rest: 'uiRest' };
 function call(action, args, ok, ng){
   var fail = function(e){ (ng || showErr)(String(e && e.message || e)); };
   if (!(window.google && google.script && google.script.run) && EXEC.indexOf('__') === 0) { fail('受付の住所が入っていません（公開の手順を確かめてください）'); return; }
@@ -167,6 +167,7 @@ function call(action, args, ok, ng){
   if (action === 'ui_status') body.ids = args[0];
   if (action === 'ui_cancel' || action === 'ui_unstock') body.id = args[0];
   if (action === 'ui_decide') { body.date = args[0]; body.ids = args[1]; body.counts = args[2]; }
+  if (action === 'ui_rest') { body.id = args[0]; body.n = args[1]; }
   fetch(EXEC, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' } })
     .then(function(res){ if (!res.ok) throw new Error('受付につながりません（' + res.status + '）'); return res.json().catch(function(){ throw new Error('受付の返事が読めません。少しして、もう一度押してください'); }); })
     .then(ok).catch(fail);
@@ -203,7 +204,7 @@ function load(){
   if (window.google && google.script && google.script.run) { var zl = $('zkLink'); if (zl) zl.style.display = 'none'; }
   call('ui_data', [], function(d){
     if (!d || !d.ok) { $('list').innerHTML = '<div class="msg ng">読み込めませんでした：' + esc(d && d.error) + '</div>'; return; }
-    D = d; drawDev(d.device); if (!applyCut()) applyDrafts(); keepQ(); drawNav(); draw(); sum(); drawPend(d.pending);
+    D = d; drawDev(d.device); if (!applyCut()) applyDrafts(); keepQ(); drawNav(); draw(); sum(); drawPend(d.pending); addStopped(d.stopped);
   }, function(m){ $('list').innerHTML = '<div class="msg ng">読み込めませんでした：' + esc(m) + '</div>'; });
 }
 // #24：Claudeが書いておいた本数（今日の分）を、入力が空のときだけ入れておく
@@ -276,11 +277,13 @@ function cleanNote(n){ return String(n || '').replace(/^[\u{1F5A8}⏸]️?\s*/u,
 function drawDev(dv){
   var s = dv && dv.secondsAgo, t;
   if (s == null) t = '<span class="dot ng"></span>店のPC 不明';
+  else if (s <= 300 && dv.trouble) t = '<span class="dot ng"></span>プリンターが止まっています（' + esc(dv.trouble) + '）';
   else if (s <= 30) t = '<span class="dot ok"></span>店のPC 正常';
   else if (s <= 300) t = '<span class="dot warn"></span>店のPC ' + Math.round(s / 60 + 0.5) + '分前';
   else t = '<span class="dot ng"></span>店のPC 応答なし';
   $('dev').innerHTML = t;
   $('dev').dataset.bad = (s == null || s > 300) ? '1' : '';
+  $('dev').dataset.trouble = (s != null && s <= 300 && dv.trouble) ? '1' : '';
 }
 // 絞り込みのボタンは短い名前にする（横に並べても場所をとらないように）
 var SHORT = { '生ベーコン': 'ベーコン', '食べる焼豚タレ': 'タレ', '半熟味玉': '味玉', '醤蘿蔔': '大根', 'はしのはし': 'はし' };
@@ -513,7 +516,7 @@ function run(mode, ok){
   }
   DRAFT_ASK = false;
   // 前の印刷で済んだ分は、ここで帯から下ろす（決定待ちの分は、画面の下の「決定待ち」から決定できる）
-  QUEUE = QUEUE.filter(function(x){ return !(isEnd(x.st) && (!part(x) || x.rp)) && !x.gone; });
+  QUEUE = QUEUE.filter(function(x){ return !(isEnd(x.st) && (!undecided(x) || x.rp)) && !x.gone; });
   LAST_HD = LAST_LS = '';
   // 印刷中・順番待ちがあるときに足した分は、割り込ませず列の最後に並べ、「次を印刷」で出す（束が混ざって貼り間違えないように・北村さん 11/25）
   var wait = QUEUE.some(function(x){ return !x.gone && (x.held || x.retry || x.sending || !x.id || !isEnd(x.st) || (part(x) && !x.rp)); }); // 途中で止まり、残りをまだ選んでいない束も「進行中」
@@ -581,8 +584,9 @@ function drawBar(){
   var busy = q.some(function(x){ return x.sending || (x.id && !isEnd(x.st)) || (!x.id && !x.held && !x.retry); });
   var sheets = q.filter(function(x){ return x.st === '済み'; }).reduce(function(a, x){ var p = part(x); return a + (p ? p.n : x.copies); }, 0);
   var parts = q.filter(function(x){ return part(x) && !x.rp; });
-  var paused = q.filter(function(x){ return x.st === '印刷中' && /^⏸/.test(x.note || ''); });
-  if (!paused.length) PAUSE_SHOWN = false;
+  var paused = q.filter(function(x){ return (x.st === '印刷中' || x.st === '待ち') && /^⏸/.test(x.note || ''); });   // 1.14.0：止まって待ちに戻った分も
+  var halted = parts.length > 0 || paused.length > 0 || !!$('dev').dataset.trouble;   // 1.14.0：止まっている間は「次を印刷」を出さない
+  if (!halted) PAUSE_SHOWN = false;
   var pendQ = q.some(function(x){ return x.st === '済み' && String(x.note || '').indexOf('［決定待ち］') >= 0; });   // 1.13.0：決定待ちがあれば「終了」を出す
   var tx, acts = '';
   if (retry.length) {
@@ -595,8 +599,11 @@ function drawBar(){
     if (bad.length || parts.length) BAR_OPEN = true;
     acts = pendQ ? '<button class="btn main nx" onclick="openDecide()">終了</button>' : '<button class="btn sub nx" onclick="clearBar()">閉じる</button>';
     if (pendQ && !parts.length) tx += '<small>刷った数を確かめて「決定」すると在庫に入ります</small>';
-  } else if (paused.length) {
-    tx = ic('pause') + 'プリンターが止まっています<small style="color:var(--ng)">ラベル切れかもしれません。ロールを替えたら、下の「残りを刷る」を押してください</small>';
+  } else if (paused.length || (halted && !q.some(function(x){ return x.id && x.st === '印刷中'; }))) {
+    tx = parts.length && !paused.length && !$('dev').dataset.trouble
+      ? ic('warn') + '途中で止まった分があります<small style="color:var(--ng)">一覧の「残りを刷る」か「刷らない」を選ぶと、次に進みます</small>'
+      : ic('pause') + 'プリンターが止まっています<small style="color:var(--ng)">ラベル切れかもしれません。ロールを替えると、順番どおり続きが出ます。途中で止まった分は一覧の「残りを刷る」を押してください</small>';
+    if (!PAUSE_SHOWN) { PAUSE_SHOWN = true; BAR_OPEN = true; }   // 開くのは最初の1回だけ（たためるように）
     if (!PAUSE_SHOWN) { PAUSE_SHOWN = true; BAR_OPEN = true; }
   } else {
     tx = ic('print') + '印刷：済み ' + done + '/' + q.length + '件' + (held.length ? '<small>次：' + esc(held[0].title) + ' ' + esc(held[0].spec) + ' ×' + held[0].copies + (function(){ var m = held.filter(function(y){ return y.batch === held[0].batch; }).length; return m > 1 ? ' ほか' + (m - 1) + '種類' : ''; })() + '</small>' : '');
@@ -628,8 +635,12 @@ function drawBar(){
     var rp = '';
     if (pt && !x.rp && pt.of > pt.n) {
       var left = pt.of - pt.n;
-      rp = '<br><button class="rp" onclick="reprint(' + k + ',' + left + ')">残り' + left + '枚を刷る</button> <button class="rp" style="border-color:var(--sub);color:var(--sub)" onclick="reprint(' + k + ',0)">刷らない</button>';
+      rp = '<br><button class="rp" ' + (x.rping ? 'disabled' : '') + ' onclick="reprint(' + k + ',' + left + ')">残り' + left + '枚を刷る</button> <button class="rp" ' + (x.rping ? 'disabled' : '') + ' style="border-color:var(--sub);color:var(--sub)" onclick="reprint(' + k + ',0)">刷らない</button>';
     }
+    if (x.st === '失敗' && x.id && !x.rp) {   // 1.14.0：失敗した分は、もう一度刷る／やめる
+      rp = '<br><button class="rp" ' + (x.rping ? 'disabled' : '') + ' onclick="reprint(' + k + ',' + x.copies + ')">もう一度刷る（' + x.copies + '枚）</button> <button class="rp" ' + (x.rping ? 'disabled' : '') + ' style="border-color:var(--sub);color:var(--sub)" onclick="reprint(' + k + ',0)">やめる</button>';
+    }
+    if (x.st === '失敗' && x.rp) sub += '（' + x.rp + '）';
     h += '<div class="row"><div class="t">' + esc(x.title) + '<small' + (x.st === '印刷中' && /^⏸/.test(x.note || '') || (pt && !x.rp) ? ' style="color:var(--ng)"' : '') + '>' + esc(x.spec) + esc(tag) + esc(sub) + '</small>' + rp + '</div><div class="c">' + x.copies + ' 枚</div><div class="s">' + (pt ? ic('warn') + '途中' : s) + '</div>' +
       (canX ? '<button class="x" onclick="cancelOne(' + k + ')">取消</button>' : '') + un + '</div>';
   });
@@ -643,11 +654,32 @@ function part(x){
   return m ? { n: Number(m[1]), of: Number(m[2]), unsure: String(x.note).indexOf('［1枚不明］') >= 0 } : null;
 }
 // 残りを刷る（n=0 は刷らない）
+// 1.14.0：受付に知らせる（受付が残りを先に刷り、決まるまで次を止める）。画面を開き直しても受付に残っている
 function reprint(k, n){
-  var x = QUEUE[k]; if (!x || x.rp) return;
-  x.rp = n > 0 ? '残り' + n + '枚を並べた' : '刷らない';
-  if (n > 0) QUEUE.splice(k + 1, 0, { title: x.title, spec: x.spec + '・残り', copies: n, payload: { label: x.payload.label, values: x.payload.values, copies: n }, held: false, id: null, st: '', note: '' });
-  LAST_HD = LAST_LS = ''; sendPending(); drawBar();
+  var x = QUEUE[k]; if (!x || x.rp || x.rping || !x.id) return;
+  var fail = x.st === '失敗';
+  x.rping = true; LAST_HD = LAST_LS = ''; drawBar();
+  call('ui_rest', [x.id, n], function(r){
+    x.rping = false;
+    if (!r || !r.ok) { BAR_ERR = (r && r.error) || 'うまくいきませんでした。もう一度押してください'; LAST_HD = LAST_LS = ''; drawBar(); return; }
+    if (r.already) { x.rp = r.already === 'rest' ? 'ほかの画面で並べ済み' : 'ほかの画面で「刷らない」済み'; BAR_ERR = ''; LAST_HD = LAST_LS = ''; poll(); drawBar(); return; }
+    x.rp = n > 0 ? (fail ? 'もう一度' + n + '枚を並べた' : '残り' + n + '枚を並べた') : (fail ? 'やめた' : '刷らない');
+    if (n > 0 && r.id) QUEUE.splice(QUEUE.indexOf(x) + 1, 0, { title: x.title, spec: x.spec + (fail ? '・刷り直し' : '・残り'), copies: n, payload: { label: x.payload.label, values: x.payload.values, copies: n }, held: false, id: r.id, st: '待ち', note: '' });
+    BAR_ERR = ''; LAST_HD = LAST_LS = ''; POLL_WAIT = 3000; STILL = 0; poll(); drawBar();
+  }, function(m){ x.rping = false; BAR_ERR = m; LAST_HD = LAST_LS = ''; drawBar(); });
+}
+// 1.14.0：まだ選んでいない「途中」「失敗」（受付に残っているもの）を、開き直したときも一覧に出す
+function undecided(x){ return (part(x) || (x.st === '失敗' && x.id)) && !x.rp; }
+function addStopped(list){
+  if (!Array.isArray(list) || !list.length) return;
+  var add = 0;
+  list.forEach(function(j){
+    if (QUEUE.some(function(x){ return x.id === j.id; })) return;
+    var v = j.values || {}, spec = Object.keys(v).map(function(f){ return f === '重さ' ? v[f] + 'g' : v[f]; }).join('・');
+    QUEUE.push({ title: j.name, spec: spec, copies: j.copies, payload: { label: j.label, values: v, copies: j.copies }, held: false, batch: 'stopped', id: j.id, st: j.status, note: j.note });
+    add++;
+  });
+  if (add) { BAR_OPEN = true; LAST_HD = LAST_LS = ''; drawBar(); }
 }
 // 全部うまく済んだら、10秒で帯を自動で閉じる（一覧を開いているとき・途中で止まった分があるときは閉じない）
 var AUTO_T = null, PAUSE_SHOWN = false;
