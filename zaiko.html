@@ -67,6 +67,13 @@ h2{font-size:13px;color:var(--sub);margin:16px 0 8px;padding-left:16px;font-weig
 .lr b{min-width:48px;text-align:center;font-size:22px}
 .lr b.ch{color:var(--main)}
 .card .pd{display:block;font-size:12px;color:var(--sub);padding-top:4px}
+/* 電卓（数字を押すとすぐ出る・端末のキーボードは使わない 12/10） */
+#cv{height:64px;font-size:32px;font-weight:600;padding:0 16px;border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:flex-end;gap:8px}
+#cv.fresh span{color:var(--sub)}
+#cv small{font-size:16px;font-weight:normal;color:var(--sub)}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.kp button{height:56px;font-size:24px;border-radius:8px;border:1px solid var(--line);background:#faf8f5;color:var(--ink)}
+.rw button.wide{font-size:18px}
 #ptr{height:0;overflow:hidden;text-align:center;font-size:12px;color:var(--sub);line-height:40px;transition:height .2s}
 </style>
 </head>
@@ -78,7 +85,9 @@ h2{font-size:13px;color:var(--sub);margin:16px 0 8px;padding-left:16px;font-weig
 <div id="sheet"><div class="in" id="sheetIn"></div></div>
 <script>
 var EXEC = 'https://script.google.com/macros/s/AKfycbxVxiq_zZ6LFz_cWhz-RmKAFZ2ccub7rMukNTPgRcwmVwTB3gzC7A7fm0Pg1Ume7xG0/exec'; // リポジトリには書かない。公開するときに受付のURLへ置き換える
-var D = null, filter = '', PEND = {}, TIMER = {}, BUSY = {}, INF = {};   // INF：送って返事を待っている差
+var D = null, filter = '', PEND = {}, TIMER = {}, BUSY = {}, PTO = {}, SENT = {}, NEEDLOAD = false, CALC = null;
+// PEND：まだ送っていない差／PTO：電卓で入れた、まだ送っていない「今の数」／SENT：送って返事を待っている分（1行に1つずつ順に送る・12/10）
+// BUSY：ベーコンの期限ごとの直しを送っているところ
 
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -95,7 +104,7 @@ if ('serviceWorker' in navigator && /github\.io$/.test(location.hostname)) { try
 function load(){
   call({ action: 'zk_data' }, function(d){
     if (!d || !d.ok) { $('list').innerHTML = '<div class="msg ng">読み込めませんでした：' + esc(d && d.error) + '</div>'; return; }
-    D = d; drawNav(); draw();
+    D = d; drawNav(); draw(); sendKept();
   }, function(m){ $('list').innerHTML = '<div class="msg ng">読み込めませんでした：' + esc(m) + '</div>'; });
 }
 function groups(){ var g = []; D.items.forEach(function(it){ if (g.indexOf(it.group) < 0) g.push(it.group); }); return g; }
@@ -116,10 +125,21 @@ function row(it, sp){ return it.rows.filter(function(r){ return r.spec === sp; }
 function specText(it, sp){ return !sp ? '' : it.byDate ? sp + '漬け' : sp + 'g'; }
 // 漬けてからの日数の印（記録：漬け日数は5〜15日・平均9日）
 function daysMark(d){ return '<span class="dot ' + (d < 0 || d >= 15 ? 'ng' : d >= 12 ? 'warn' : d >= 5 ? 'ok' : 'early') + '"></span>'; }
-function shownN(it, r){ var k = key(it.id, r.spec); return r2(r.n + (PEND[k] || 0) + (INF[k] || 0)); }
+// 見せる数＝受付の数 → 送っている分 → 電卓で入れた数 → まだ送っていない＋−、の順に重ねる
+function shownN(it, r){
+  var k = key(it.id, r.spec), x = r.n, s = SENT[k];
+  if (s) x = s.to != null ? s.to : x + s.d;
+  if (PTO[k] != null) x = PTO[k];
+  return r2(x + (PEND[k] || 0));
+}
+function idle(){
+  var on = function(o, any){ return Object.keys(o).some(function(k){ return any ? o[k] != null : !!o[k]; }); };
+  return !on(PEND) && !on(PTO, true) && !on(SENT, true) && !on(BUSY) && !EXTRA;   // 電卓の数は0でも「送る前」
+}
+function reload(){ if (idle()) { NEEDLOAD = false; load(); } else NEEDLOAD = true; }   // 送っている途中なら、全部終わってから読み直す
 // 送る前の＋−も、日ごとの残りに映して見せる（−は古い日から・＋はいちばん新しい日へ。受付と同じ足し引き）
 function shownLots(it, r){
-  var k = key(it.id, r.spec), d = (PEND[k] || 0) + (INF[k] || 0);
+  var k = key(it.id, r.spec), d = PEND[k] || 0;
   var L = (r.lots || []).map(function(x){ return { d: x.d, n: x.n }; });
   if (d > 0) { if (L.length) L[L.length - 1].n += d; }
   else for (var i = 0, left = -d; i < L.length && left > 0; i++) { var t = Math.min(left, L[i].n); L[i].n -= t; left -= t; }
@@ -135,13 +155,13 @@ function draw(){
     h += '<div class="card"><b>' + esc(it.name) + '</b>' + (tot !== null ? '<span class="tot">計 ' + fmt(tot) + esc(it.unit) + '</span>' : '') + (it.book === 'meisai' ? '<span class="bk">明細一覧表の在庫・期限を選んで直す</span>' + ((it.id === 'BACON' || it.id === 'BACON_KIRI') && D.pending && D.pending.length ? '<span class="pd">ラベル発行に決定待ちがあります（' + D.pending.map(function(x){ return esc(x.md) + ' ' + x.total + '枚'; }).join('・') + '）。決定すると在庫に入ります</span>' : '') : '');
     if (it.byDate && !it.rows.length) h += '<div class="hint" style="font-size:12px;color:var(--sub);padding:8px 0">いま塩漬け中のものはありません</div>';
     it.rows.forEach(function(r){
-      var k = key(it.id, r.spec), p = PEND[k] || 0;
+      var k = key(it.id, r.spec), p = PEND[k] || SENT[k] || PTO[k] != null;
       var label = it.byDate ? esc(r.spec) + '<small>漬け　' + daysMark(r.days) + (r.days < 0 ? '日付を確かめて（減らせます）' : r.days ? '漬けて' + r.days + '日' : '今日漬けた') + '</small>' : (r.spec ? esc(r.spec) + '<small>g</small>' : '');
       // 明細一覧表の品目は、カットの日ごとの残りを古い順に出す（＋−は期限を選んで直す）
       var lots = r.lots ? shownLots(it, r) : [];
       if (lots.length) label += '<span class="lots">' + (lots.length > 1 ? '古い順 ' : '') + lots.map(function(L){ return esc(L.d) + '×' + fmt(L.n); }).join('・') + '</span>';
       h += '<div class="rw" data-id="' + esc(it.id) + '" data-sp="' + esc(r.spec) + '"><span class="sp">' + label + '</span>' +
-        '<button data-d="-1">' + (stepOf(it) !== 1 ? '−' + fmt(stepOf(it)) : '−') + '</button><button class="n' + (p || BUSY[k] ? ' pend' : '') + '" data-to="1">' + fmt(shownN(it, r)) + '<small>' + esc(it.unit) + '' + '</small></button><button data-d="1">' + (stepOf(it) !== 1 ? '＋' + fmt(stepOf(it)) : '＋') + '</button></div>';
+        '<button data-d="-1"' + (stepOf(it) >= 10 ? ' class="wide"' : '') + '>' + (stepOf(it) !== 1 ? '−' + fmt(stepOf(it)) : '−') + '</button><button class="n' + (p || BUSY[k] ? ' pend' : '') + '" data-to="1">' + fmt(shownN(it, r)) + '<small>' + esc(it.unit) + '' + '</small></button><button data-d="1"' + (stepOf(it) >= 10 ? ' class="wide"' : '') + '>' + (stepOf(it) !== 1 ? '＋' + fmt(stepOf(it)) : '＋') + '</button></div>';
     });
     if (it.byDate) h += '<button class="addd" data-add="' + esc(it.id) + '" style="margin:8px 0;border:1px dashed var(--line);background:none;border-radius:8px;padding:8px;width:100%;min-height:48px;font-size:14px;color:var(--sub)">＋ 漬けた日を足す</button>';
     h += '</div>';
@@ -157,52 +177,107 @@ $('list').addEventListener('click', function(e){
   if (it.book === 'meisai') { askLot(it, r); return; }   // 1.13.0：生ベーコン・切り落としは期限を選んで直す
   if (b.dataset.to) { askTo(it, r); return; }
   var d = r2(Number(b.dataset.d) * stepOf(it));
-  if (r2(shownN(it, r) + d) < 0) { toast('0より少なくはできません', true); return; }
+  var now = shownN(it, r), mx = Number(it.max) || 999;
+  if (r2(now + d) < 0) { if (now > 0) d = -now; else { toast('0より少なくはできません', true); return; } }   // 450gから−100を押していっても0まで行けるように
+  if (r2(now + d) > mx) { toast(mx + it.unit + 'より多くはできません', true); return; }
   PEND[k] = r2((PEND[k] || 0) + d); draw();
-  clearTimeout(TIMER.all); TIMER.all = setTimeout(flushAll, 3000);
+  clearTimeout(TIMER.all); TIMER.all = setTimeout(flushAll, 3000);   // 押し終わって3秒
 });
+// 1行ずつ順に送る（12/10）：送っている間に＋−や電卓を押してもよい。返事が来たら、たまった分を続けて送る
+// 電卓で入れた数があれば「今の数」で送る（そのあとの＋−も足した数）。無ければ差で送る
 function flush(id, sp){
-  var k = key(id, sp), d = PEND[k] || 0;
-  if (!d) return;
-  var many = (BUSY[k] || 0) > 0;   // 前の送信の返事を待たずに送る（差を送るので二重には足されない）
-  BUSY[k] = (BUSY[k] || 0) + 1; PEND[k] = 0; INF[k] = r2((INF[k] || 0) + d); draw();
-  var done = function(){ BUSY[k] = Math.max(0, (BUSY[k] || 0) - 1); INF[k] = r2((INF[k] || 0) - d); };
-  call({ action: 'zk_add', id: id, spec: sp, delta: d }, function(res){
-    done();
-    var it = item(id), r = it && row(it, sp); if (!r) return;
+  var k = key(id, sp);
+  if (SENT[k]) return;
+  var hasTo = PTO[k] != null, d = PEND[k] || 0;
+  if (!hasTo && !d) return;
+  var op = hasTo ? { to: r2(PTO[k] + d) } : { d: d };
+  delete PTO[k]; PEND[k] = 0; SENT[k] = op; draw();
+  var body = { action: 'zk_add', id: id, spec: sp };
+  if (hasTo) body.to = op.to; else body.delta = d;
+  // 次に送るもの：電卓の数はすぐ、＋−は3秒待ちが終わっていれば
+  var next = function(){ if (op.extra) NEEDLOAD = true; delete SENT[k]; if (PTO[k] != null || (PEND[k] && !TIMER.all)) { flush(id, sp); return true; } return false; };
+  call(body, function(res){
+    var it = item(id), r = it && row(it, sp);
     if (res && res.ok) {
-      if (!many && !BUSY[k]) r.n = res.n;
-      if (res.lots && !BUSY[k] && !PEND[k]) r.lots = res.lots;
-      toast(it.name + (sp ? ' ' + specText(it, sp) : '') + '：' + (d > 0 ? '+' : '') + fmt(d) + ' → ' + fmt(res.n) + it.unit + (res.where ? '（' + res.where + '）' : ''));
-      if ((many || (it.byDate && res.n === 0)) && !BUSY[k] && !PEND[k]) load();   // 漬けた日の行が0になったら読み直して消す   // 重なって送ったときは、全部そろってから読み直す
+      if (op.extra) NEEDLOAD = true;   // 閉じるときに重ねて送った差がある：返事の数より後の数があるので、全部終わってから読み直す
+      else if (r) { r.n = res.n; if (res.lots) r.lots = res.lots; }
+      if (PTO[k] == null && !PEND[k]) unkeep(k);
+      if (it) toast(it.name + (sp ? ' ' + specText(it, sp) : '') + '：' + (hasTo ? fmt(res.n) + it.unit + 'にしました' : (d > 0 ? '+' : '') + fmt(d) + ' → ' + fmt(res.n) + it.unit) + (res.where ? '（' + res.where + '）' : ''));
+      if (next()) return;
+      if ((it && it.byDate && res.n === 0) || NEEDLOAD) reload();   // 漬けた日の行が0になったら読み直して消す
       else draw();
-    } else { toast('直せませんでした：' + ((res && res.error) || ''), true); if (!BUSY[k] && !PEND[k]) load(); else draw(); }
+    } else {
+      toast('直せませんでした：' + ((res && res.error) || ''), true);
+      if (!next()) reload(); else NEEDLOAD = true;
+    }
   }, function(m){
-    // 届いたか分からないので、送り直さずに読み直す（二重に足さないように）
-    done(); toast('通信が切れました。数を読み直します（' + m + '）', true); if (!BUSY[k]) load();
+    // 届いたか分からないので、同じものは送り直さずに読み直す（二重に足さないように）。あとから入れた分は送る
+    toast('通信が切れました。数を読み直します（' + m + '）', true);
+    if (!next()) reload(); else NEEDLOAD = true;
   });
 }
-function flushAll(){ clearTimeout(TIMER.all); Object.keys(PEND).forEach(function(k){ if (PEND[k]) { var p = k.split('|'); flush(p[0], p.slice(1).join('|')); } }); }
-// 数を押すと「今の数」を打ち直せる（初めて数えるとき・棚卸しのとき）。記録は差で残る
+// hide：画面を裏に回す・閉じるとき。送っている途中の行にたまった分も残さない（検証役 12/10）
+//   差どうしなら順番が入れ替わっても同じ数になるので、すぐ重ねて送る
+//   電卓の数がからむときは順番を守らないと数がずれるので、この端末に「最後の今の数」を控え、次に開いたときに送る（今の数なので2回送っても同じ）
+function flushAll(hide){
+  clearTimeout(TIMER.all); TIMER.all = null;
+  var ks = {}; Object.keys(PEND).concat(Object.keys(PTO)).forEach(function(k){ if (PEND[k] || PTO[k] != null) ks[k] = 1; });
+  Object.keys(ks).forEach(function(k){
+    var p = k.split('|'), id = p[0], sp = p.slice(1).join('|');
+    if (!SENT[k] || hide !== true) { flush(id, sp); return; }
+    if (SENT[k].to == null && PTO[k] == null) {
+      var d = PEND[k]; PEND[k] = 0; SENT[k].d = r2(SENT[k].d + d);   // 送った分に足して見せる（返事の数をそのまま使う）
+      EXTRA++; var fin = function(){ EXTRA--; NEEDLOAD = true; reload(); };   // 重ねて送った分も返事が来てから読み直す
+      call({ action: 'zk_add', id: id, spec: sp, delta: d }, fin, fin);
+      SENT[k].extra = (SENT[k].extra || 0) + 1;
+      return;
+    }
+    var it = item(id), r = it && row(it, sp); if (r) keep(k, id, sp, shownN(it, r));
+  });
+}
+var KEEP = 'zaiko-keep', EXTRA = 0;
+function keep(k, id, sp, to){ try { var o = JSON.parse(localStorage.getItem(KEEP) || '{}'); o[k] = { id: id, spec: sp, to: to }; localStorage.setItem(KEEP, JSON.stringify(o)); } catch (e) {} }
+function unkeep(k){ try { var o = JSON.parse(localStorage.getItem(KEEP) || '{}'); if (o[k]) { delete o[k]; localStorage.setItem(KEEP, JSON.stringify(o)); } } catch (e) {} }
+// 開いたとき：控えた「今の数」があれば送る
+function sendKept(){
+  var o; try { o = JSON.parse(localStorage.getItem(KEEP) || '{}'); } catch (e) { o = {}; }
+  Object.keys(o).forEach(function(k){
+    var x = o[k], it = item(x.id), r = it && row(it, x.spec);
+    if (!r || SENT[k] || PTO[k] != null || PEND[k]) return;
+    if (r.n !== x.to) { PTO[k] = x.to; flush(x.id, x.spec); } else unkeep(k);
+  });
+}
+// 数を押すと、すぐ電卓が出る（端末のキーボードは使わない・12/10）。送っている途中でも打ち直せる。記録は差で残る
 function askTo(it, r){
-  var k = key(it.id, r.spec);
-  if (PEND[k] || BUSY[k]) { toast('送信が終わってから押してください', true); return; }
-  $('sheetIn').innerHTML = '<h3>' + esc(it.name) + (r.spec ? ' ' + esc(specText(it, r.spec)) : '') + '：今の数（' + esc(it.unit) + '）</h3><input id="to" inputmode="' + (whole(it) ? 'numeric' : 'decimal') + '" autocomplete="off" value="' + fmt(r.n) + '">' +
+  CALC = { id: it.id, spec: r.spec, v: fmt(shownN(it, r)), fresh: true, max: Number(it.max) || 999, dec: !whole(it), unit: it.unit };
+  var keys = ['7','8','9','4','5','6','1','2','3', CALC.dec ? '.' : '00', '0', '⌫'];
+  $('sheetIn').innerHTML = '<h3>' + esc(it.name) + (r.spec ? ' ' + esc(specText(it, r.spec)) : '') + '：今の数</h3><div id="cv"></div>' +
+    '<div class="kp">' + keys.map(function(x){ return '<button data-k="' + x + '">' + x + '</button>'; }).join('') + '</div>' +
     '<div class="acts"><button class="btn sub" onclick="closeSheet()">やめる</button><button class="btn main" id="goTo">この数にする</button></div>';
   $('sheet').style.display = 'flex';
-  var inp = $('to'); setTimeout(function(){ inp.focus(); inp.select(); }, 50);
-  $('goTo').onclick = function(){
-    var v = String(inp.value).replace(/[０-９．]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).trim();
-    if (!(whole(it) ? /^[0-9]{1,3}$/ : /^[0-9]{1,3}(\.[0-9]{1,2})?$/).test(v)) { toast(whole(it) ? '0〜999の整数で入れてください' : '0〜999の数（小数は2けたまで）で入れてください', true); return; }
-    this.disabled = true; BUSY[k] = 1; closeSheet(); draw();
-    var id = it.id, sp = r.spec;
-    call({ action: 'zk_add', id: id, spec: sp, to: Number(v) }, function(res){
-      BUSY[k] = 0;
-      var it2 = item(id), rw2 = it2 && row(it2, sp); if (!rw2) return;
-      if (res && res.ok) { rw2.n = res.n; if (res.lots) rw2.lots = res.lots; toast(it2.name + (sp ? ' ' + specText(it2, sp) : '') + '：' + fmt(res.n) + it2.unit + 'にしました'); if (it2.byDate && res.n === 0) load(); else draw(); }
-      else { toast('直せませんでした：' + ((res && res.error) || ''), true); load(); }
-    }, function(m){ BUSY[k] = 0; toast('通信が切れました。数を読み直します（' + m + '）', true); load(); });
-  };
+  drawCalc();
+  $('sheetIn').querySelector('.kp').onclick = function(e){ var b = e.target.closest('button'); if (b) calcKey(b.dataset.k); };
+  $('goTo').onclick = calcGo;
+}
+function drawCalc(){ var c = $('cv'); c.className = CALC.fresh ? 'fresh' : ''; c.innerHTML = '<span>' + esc(CALC.v === '' ? '0' : CALC.v) + '</span><small>' + esc(CALC.unit) + '</small>'; }
+// 最初の1回は、今の数を消して打ち始める（電卓と同じ）。上限・小数2けたを超える押し方は受けない
+function calcKey(x){
+  var v = CALC.fresh && x !== '⌫' ? '' : CALC.v; CALC.fresh = false;   // ⌫は今の数から1けた消す
+  if (x === '⌫') v = v.slice(0, -1);
+  else if (x === '.') { if (v.indexOf('.') < 0) v = (v || '0') + '.'; }
+  else { v = (v + x).replace(/^0+(?=\d)/, ''); }   // 頭の0は消す（00→0・005→5）
+  if (v !== '' && (!/^[0-9]+(\.[0-9]{0,2})?$/.test(v) || Number(v) > CALC.max)) { toast('0〜' + CALC.max + (CALC.dec ? '（小数は2けたまで）' : '') + 'で入れてください', true); return; }
+  CALC.v = v; drawCalc();
+}
+function calcGo(){
+  var C = CALC, it = item(C.id), r = it && row(it, C.spec);
+  if (C.v === '') { toast('数を入れてください', true); return; }
+  closeSheet();
+  if (!r) { toast('その行はもうありません（読み直しました）。もう一度入れてください', true); return; }
+  var n = r2(Number(String(C.v).replace(/\.$/, '') || 0)), k = key(C.id, C.spec);
+  if (n === shownN(it, r)) return;
+  PTO[k] = n; PEND[k] = 0; draw();
+  flush(C.id, C.spec);   // 送っている途中なら、返事のあとに送る
 }
 // 漬けた日を足す（日付と枚数）。同じ日がもうあれば、その日に足す
 function askAdd(it){
@@ -219,8 +294,8 @@ function askAdd(it){
     this.disabled = true; closeSheet();
     call({ action: 'zk_add', id: it.id, spec: sp, delta: Number(n) }, function(res){
       if (res && res.ok) toast(it.name + ' ' + sp + '漬け：+' + n + ' → ' + fmt(res.n) + it.unit); else toast('足せませんでした：' + ((res && res.error) || ''), true);
-      if (!Object.keys(PEND).some(function(k){ return PEND[k]; }) && !Object.keys(BUSY).some(function(k){ return BUSY[k]; })) load();
-    }, function(m){ toast('通信が切れました。数を読み直します（' + m + '）', true); load(); });
+      reload();
+    }, function(m){ toast('通信が切れました。数を読み直します（' + m + '）', true); reload(); });
   };
 }
 // 1.13.0：生ベーコン・切り落とし：期限（カットの日）ごとに＋−して、まとめて直す（北村さん 11/26）
@@ -250,21 +325,21 @@ function lotGo(){
   closeSheet(); BUSY[k] = 1; draw();
   var next = function(){
     var x = list.shift();
-    if (!x) { BUSY[k] = 0; toast(L.name + '：' + done.join('・') + ' を直しました'); load(); return; }
+    if (!x) { BUSY[k] = 0; toast(L.name + '：' + done.join('・') + ' を直しました'); reload(); return; }
     call({ action: 'zk_add', id: L.id, spec: L.spec, delta: x.add, lot: x.d }, function(res){
       if (res && res.ok) { done.push('期限' + (x.e || x.d) + ' ' + (x.add > 0 ? '+' : '') + fmt(x.add)); next(); }
-      else { BUSY[k] = 0; toast('直せませんでした：' + ((res && res.error) || '') + (done.length ? '（' + done.join('・') + ' は直しました）' : ''), true); load(); }
-    }, function(m){ BUSY[k] = 0; toast('通信が切れました。数を読み直します（' + m + '）', true); load(); });
+      else { BUSY[k] = 0; toast('直せませんでした：' + ((res && res.error) || '') + (done.length ? '（' + done.join('・') + ' は直しました）' : ''), true); reload(); }
+    }, function(m){ BUSY[k] = 0; toast('通信が切れました。数を読み直します（' + m + '）', true); reload(); });
   };
   next();
 }
 function closeSheet(){ $('sheet').style.display = 'none'; }
 $('sheet').addEventListener('click', function(e){ if (e.target === this) closeSheet(); });
 // 画面に戻ったら読み直す（ほかの人・ラベル発行で変わっているかもしれないので）。送信待ちがあるときは送ってから
-window.addEventListener('pagehide', flushAll);
+window.addEventListener('pagehide', function(){ flushAll(true); });
 document.addEventListener('visibilitychange', function(){
-  if (document.hidden) { flushAll(); return; }
-  if (!Object.keys(PEND).some(function(k){ return PEND[k]; }) && !Object.keys(BUSY).some(function(k){ return BUSY[k]; })) load();
+  if (document.hidden) { flushAll(true); return; }
+  if (idle()) load();
 });
 document.addEventListener('gesturestart', function(e){ e.preventDefault(); });
 load();
