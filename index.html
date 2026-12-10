@@ -153,7 +153,7 @@ function clampN(v){ v = parseInt(han(v), 10); if (!isFinite(v) || v < 0) v = 0; 
 function store(k, v){ try { if (v === undefined) return localStorage.getItem('label:' + k); localStorage.setItem('label:' + k, v); } catch (e) { return null; } }
 
 // 受付を呼ぶ：Apps Script の中で開いたときは google.script.run、別ページのときは fetch
-var FN = { ui_data: 'uiData', ui_enqueue: 'uiEnqueue', ui_status: 'uiStatus', ui_cancel: 'uiCancel', ui_unstock: 'uiUnstock', ui_pending: 'uiPending', ui_decide: 'uiDecide', ui_rest: 'uiRest' };
+var FN = { ui_data: 'uiData', ui_enqueue: 'uiEnqueue', ui_status: 'uiStatus', ui_cancel: 'uiCancel', ui_unstock: 'uiUnstock', ui_pending: 'uiPending', ui_decide: 'uiDecide', ui_rest: 'uiRest', ui_cut: 'uiCut' };
 function call(action, args, ok, ng){
   var fail = function(e){ (ng || showErr)(String(e && e.message || e)); };
   if (!(window.google && google.script && google.script.run) && EXEC.indexOf('__') === 0) { fail('受付の住所が入っていません（公開の手順を確かめてください）'); return; }
@@ -166,8 +166,9 @@ function call(action, args, ok, ng){
   if (action === 'ui_enqueue') { body.items = args[0]; body.source = args[1]; }
   if (action === 'ui_status') body.ids = args[0];
   if (action === 'ui_cancel' || action === 'ui_unstock') body.id = args[0];
-  if (action === 'ui_decide') { body.date = args[0]; body.ids = args[1]; body.counts = args[2]; }
-  if (action === 'ui_rest') { body.id = args[0]; body.n = args[1]; }
+  if (action === 'ui_decide') { body.date = args[0]; body.ids = args[1]; body.counts = args[2]; body.cut = args[3] || null; }
+  if (action === 'ui_cut') { body.cid = args[0]; body.day = args[1]; body.counts = args[2]; body.at = args[3]; }
+  if (action === 'ui_rest') { body.id = args[0]; body.n = args[1]; if (typeof args[2] === 'boolean') body.came = args[2]; }
   fetch(EXEC, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' } })
     .then(function(res){ if (!res.ok) throw new Error('受付につながりません（' + res.status + '）'); return res.json().catch(function(){ throw new Error('受付の返事が読めません。少しして、もう一度押してください'); }); })
     .then(ok).catch(fail);
@@ -204,7 +205,7 @@ function load(){
   if (window.google && google.script && google.script.run) { var zl = $('zkLink'); if (zl) zl.style.display = 'none'; }
   call('ui_data', [], function(d){
     if (!d || !d.ok) { $('list').innerHTML = '<div class="msg ng">読み込めませんでした：' + esc(d && d.error) + '</div>'; return; }
-    D = d; drawDev(d.device); if (!applyCut()) applyDrafts(); keepQ(); drawNav(); draw(); sum(); drawPend(d.pending); addStopped(d.stopped);
+    D = d; drawDev(d.device); if (!applyCut()) applyDrafts(); sendCut(); keepQ(); drawNav(); draw(); sum(); drawPend(d.pending); addStopped(d.stopped);
   }, function(m){ $('list').innerHTML = '<div class="msg ng">読み込めませんでした：' + esc(m) + '</div>'; });
 }
 // #24：Claudeが書いておいた本数（今日の分）を、入力が空のときだけ入れておく
@@ -236,11 +237,31 @@ function applyDrafts(){
   });
   if (n) { DRAFT_NOTE = '本数が入っています（' + n + '枚）。確かめて印刷してください'; DRAFT_ASK = true; }
 }
+// 1.15.0：引き継いだカットの数を受付へ送る。送れなかったら覚えておき、次に開いたとき送り直す
+function sendCut(){
+  var list = []; try { list = JSON.parse(store('cutq') || '[]'); } catch (e) { list = []; }
+  if (!Array.isArray(list)) list = list && list.cid ? [list] : [];
+  list.forEach(function(q){
+    call('ui_cut', [q.cid, q.day, q.counts, q.at], function(r){
+      if (!r || !r.ok) return;
+      var now = []; try { now = JSON.parse(store('cutq') || '[]'); } catch (e) { now = []; }
+      store('cutq', JSON.stringify((Array.isArray(now) ? now : []).filter(function(y){ return y.cid !== q.cid; })));
+    }, function(){});
+  });
+}
 // ベーコンカット画面から引き継いだ本数（#cut=160:6,180:20,...,kiri:3）を入れる。1回入れたらアドレスから消す（12/01）
 function applyCut(){
   var m = /[#&]cut=([^&]+)/.exec(location.hash || ''); if (!m) return false;
+  var hash = location.hash || '';
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   var n = 0, ids = { kiri: 'BACON_KIRIOTOSHI' };
+  // 1.15.0：カットの数を受付に残す（決定の画面で「カットの数／ラベルの数」を並べる。在庫はカットの数に合わせる）
+  var cm = /[#&]cid=([^&]+)/.exec(hash), dm = /[#&]day=([^&]+)/.exec(hash), cc = [0, 0, 0, 0, 0, 0], SZ = ['160', '180', '200', '220', '240', 'kiri'];
+  decodeURIComponent(m[1]).split(',').forEach(function(p){ var kv = p.split(':'), j = SZ.indexOf(kv[0]); if (j >= 0) cc[j] = clampN(kv[1]); });
+  var cq = []; try { cq = JSON.parse(store('cutq') || '[]'); if (!Array.isArray(cq)) cq = []; } catch (e) { cq = []; }
+  var cid = cm ? decodeURIComponent(cm[1]) : 'c' + Date.now();
+  cq = cq.filter(function(q){ return q.cid !== cid; }).concat([{ cid: cid, day: dm ? decodeURIComponent(dm[1]) : '', counts: cc, at: Date.now() }]).slice(-10);
+  store('cutq', JSON.stringify(cq));
   decodeURIComponent(m[1]).split(',').forEach(function(p){
     var kv = p.split(':'), k = kv[0], c = clampN(kv[1]); if (!c) return;
     var l = lab(ids[k] || 'BACON_FROZEN'); if (!l) return;
@@ -582,7 +603,7 @@ function drawBar(){
   var retry = q.filter(function(x){ return x.retry; });
   var bad = q.filter(function(x){ return x.st === '失敗' || x.st === '不明'; });
   var busy = q.some(function(x){ return x.sending || (x.id && !isEnd(x.st)) || (!x.id && !x.held && !x.retry); });
-  var sheets = q.filter(function(x){ return x.st === '済み'; }).reduce(function(a, x){ var p = part(x); return a + (p ? p.n : x.copies); }, 0);
+  var sheets = q.filter(function(x){ return x.st === '済み'; }).reduce(function(a, x){ var p = part(x); return a + (p ? (p.stop && !x.rp ? 0 : p.n) : x.copies); }, 0);
   var parts = q.filter(function(x){ return part(x) && !x.rp; });
   var paused = q.filter(function(x){ return (x.st === '印刷中' || x.st === '待ち') && /^⏸/.test(x.note || ''); });   // 1.14.0：止まって待ちに戻った分も
   var halted = parts.length > 0 || paused.length > 0 || !!$('dev').dataset.trouble;   // 1.14.0：止まっている間は「次を印刷」を出さない
@@ -601,8 +622,8 @@ function drawBar(){
     if (pendQ && !parts.length) tx += '<small>刷った数を確かめて「決定」すると在庫に入ります</small>';
   } else if (paused.length || (halted && !q.some(function(x){ return x.id && x.st === '印刷中'; }))) {
     tx = parts.length && !paused.length && !$('dev').dataset.trouble
-      ? ic('warn') + '途中で止まった分があります<small style="color:var(--ng)">一覧の「残りを刷る」か「刷らない」を選ぶと、次に進みます</small>'
-      : ic('pause') + 'プリンターが止まっています<small style="color:var(--ng)">ラベル切れかもしれません。ロールを替えると、順番どおり続きが出ます。途中で止まった分は一覧の「残りを刷る」を押してください</small>';
+      ? ic('warn') + '途中で止まった分があります<small style="color:var(--ng)">一覧で、足りない分を刷るか「足りている」を選ぶと、次に進みます</small>'
+      : ic('pause') + 'プリンターが止まっています<small style="color:var(--ng)">ラベル切れかもしれません。ロールを替えると、続きが出ます</small>';
     if (!PAUSE_SHOWN) { PAUSE_SHOWN = true; BAR_OPEN = true; }   // 開くのは最初の1回だけ（たためるように）
     if (!PAUSE_SHOWN) { PAUSE_SHOWN = true; BAR_OPEN = true; }
   } else {
@@ -628,14 +649,27 @@ function drawBar(){
     var pt = part(x), k = QUEUE.indexOf(x), sub = '';
     if (x.st === '印刷中' && x.note) sub = ' ' + cleanNote(x.note);
     if (x.st === '失敗' && x.note) sub = ' ' + cleanNote(x.note);
-    if (pt) {
-      sub = ' 途中で止まりました：' + pt.n + '/' + pt.of + '枚 刷れました' + (pt.unsure ? '。止まったときの1枚が出ていたら、それは使わないでください（残りに入っています）' : '');
+    if (pt && pt.stop) {
+      sub = x.rp ? ' 途中で止まりました（' + x.rp + '）' : ' 途中でラベルが止まりました。足りなければ＋で足して刷ってください';
+    } else if (pt) {
+      sub = ' 途中で止まりました：' + pt.n + '/' + pt.of + '枚 刷れました' + (pt.unsure && !x.rp ? '。' + (pt.n + 1) + '枚目が出たかを選んでください' : '');
       if (x.rp) sub += '（' + x.rp + '）';
     }
     var rp = '';
-    if (pt && !x.rp && pt.of > pt.n) {
-      var left = pt.of - pt.n;
-      rp = '<br><button class="rp" ' + (x.rping ? 'disabled' : '') + ' onclick="reprint(' + k + ',' + left + ')">残り' + left + '枚を刷る</button> <button class="rp" ' + (x.rping ? 'disabled' : '') + ' style="border-color:var(--sub);color:var(--sub)" onclick="reprint(' + k + ',0)">刷らない</button>';
+    if (pt && pt.stop && !x.rp) {   // 1.15.0：足りない分を＋で足して刷る／足りている
+      var an = x.add || 0, dis2 = x.rping ? 'disabled' : '';
+      rp = '<br><span class="addst"><button class="rp" ' + dis2 + ' onclick="addStep(' + k + ',-1)">−</button> <b>足りない ' + an + '枚</b> <button class="rp" ' + dis2 + ' onclick="addStep(' + k + ',1)">＋</button></span>'
+        + '<br><button class="rp" ' + (dis2 || (an ? '' : 'disabled')) + ' onclick="reprint(' + k + ',' + an + ')">' + (an ? an + '枚を刷る' : '足りない分を刷る') + '</button> <button class="rp" ' + dis2 + ' style="border-color:var(--sub);color:var(--sub)" onclick="reprint(' + k + ',0)">足りている</button>';
+    } else if (pt && !x.rp && pt.of > pt.n) {
+      var left = pt.of - pt.n, dis = x.rping ? 'disabled' : '', gray = ' style="border-color:var(--sub);color:var(--sub)"';
+      if (pt.unsure) {   // 1.15.0：止まったときの1枚が出たかを、残りの枚数と一緒に選ぶ（「不明」を残さない）
+        var nx = pt.n + 1;
+        rp = '<br><button class="rp" ' + dis + ' onclick="reprint(' + k + ',' + (left - 1) + ',true)">' + nx + '枚目は出た → ' + (left - 1 > 0 ? '残り' + (left - 1) + '枚を刷る' : '残りなし') + '</button>'
+          + ' <button class="rp" ' + dis + ' onclick="reprint(' + k + ',' + left + ',false)">' + nx + '枚目は出ていない → 残り' + left + '枚を刷る</button>'
+          + ' <button class="rp" ' + dis + gray + ' onclick="reprint(' + k + ',0)">刷らない</button>';
+      } else {
+        rp = '<br><button class="rp" ' + dis + ' onclick="reprint(' + k + ',' + left + ')">残り' + left + '枚を刷る</button> <button class="rp" ' + dis + gray + ' onclick="reprint(' + k + ',0)">刷らない</button>';
+      }
     }
     if (x.st === '失敗' && x.id && !x.rp) {   // 1.14.0：失敗した分は、もう一度刷る／やめる
       rp = '<br><button class="rp" ' + (x.rping ? 'disabled' : '') + ' onclick="reprint(' + k + ',' + x.copies + ')">もう一度刷る（' + x.copies + '枚）</button> <button class="rp" ' + (x.rping ? 'disabled' : '') + ' style="border-color:var(--sub);color:var(--sub)" onclick="reprint(' + k + ',0)">やめる</button>';
@@ -650,21 +684,30 @@ function toggleBar(){ BAR_OPEN = !BAR_OPEN; drawBar(); }
 // 途中で止まった印（受付が結果メモに付ける）：［途中 40/160枚］［1枚不明］
 function part(x){
   if (x.st !== '済み') return null;
-  var m = String(x.note || '').match(/［途中 (\d+)\/(\d+)枚］/);
-  return m ? { n: Number(m[1]), of: Number(m[2]), unsure: String(x.note).indexOf('［1枚不明］') >= 0 } : null;
+  var nt = String(x.note || ''), m = nt.match(/［途中 (\d+)\/(\d+)枚］/);
+  if (nt.indexOf('［止まった］') >= 0) return { n: m ? Number(m[1]) : x.copies, of: x.copies, stop: true };   // 1.15.0：一気に送って途中で止まった（出た枚数は数えない）
+  return m ? { n: Number(m[1]), of: Number(m[2]), unsure: nt.indexOf('［1枚不明］') >= 0 } : null;
 }
-// 残りを刷る（n=0 は刷らない）
+// 1.15.0：足りない分の枚数（−／＋）
+function addStep(k, d){ var x = QUEUE[k]; if (!x || x.rp || x.rping) return; x.add = Math.max(0, Math.min(x.copies, (x.add || 0) + d)); LAST_LS = ''; drawBar(); }
+// 残りを刷る（n=0 は刷らない）。came＝止まったときの1枚が出たか（1.15.0・分からないときは渡さない）
 // 1.14.0：受付に知らせる（受付が残りを先に刷り、決まるまで次を止める）。画面を開き直しても受付に残っている
-function reprint(k, n){
+function reprint(k, n, came){
   var x = QUEUE[k]; if (!x || x.rp || x.rping || !x.id) return;
   var fail = x.st === '失敗';
   x.rping = true; LAST_HD = LAST_LS = ''; drawBar();
-  call('ui_rest', [x.id, n], function(r){
+  call('ui_rest', typeof came === 'boolean' ? [x.id, n, came] : [x.id, n], function(r){
     x.rping = false;
     if (!r || !r.ok) { BAR_ERR = (r && r.error) || 'うまくいきませんでした。もう一度押してください'; LAST_HD = LAST_LS = ''; drawBar(); return; }
-    if (r.already) { x.rp = r.already === 'rest' ? 'ほかの画面で並べ済み' : 'ほかの画面で「刷らない」済み'; BAR_ERR = ''; LAST_HD = LAST_LS = ''; poll(); drawBar(); return; }
-    x.rp = n > 0 ? (fail ? 'もう一度' + n + '枚を並べた' : '残り' + n + '枚を並べた') : (fail ? 'やめた' : '刷らない');
-    if (n > 0 && r.id) QUEUE.splice(QUEUE.indexOf(x) + 1, 0, { title: x.title, spec: x.spec + (fail ? '・刷り直し' : '・残り'), copies: n, payload: { label: x.payload.label, values: x.payload.values, copies: n }, held: false, id: r.id, st: '待ち', note: '' });
+    if (r.already) { if (r.note) x.note = r.note; x.rp = r.already === 'rest' ? 'ほかの画面で並べ済み' : 'ほかの画面で「刷らない」済み'; BAR_ERR = ''; LAST_HD = LAST_LS = ''; poll(); drawBar(); return; }
+    // 1.15.0：受付と同じく、出た1枚を刷れた枚数に入れ、不明の印を消す（済みの依頼は受付に聞き直さないため、画面でもそろえる）
+    if (!fail && typeof came === 'boolean') x.note = String(x.note || '').replace(/［途中 (\d+)\/(\d+)枚］/, function(m0, a, b){ return '［途中 ' + (came ? Math.min(Number(a) + 1, Number(b)) : Number(a)) + '/' + b + '枚］'; }).replace('［1枚不明］', '');
+    if (part(x) && part(x).stop) {   // 受付と同じく、元の依頼は「依頼の枚数−足りない分」出たことにする
+      if (n > 0 && !/［途中 /.test(x.note || '')) x.note = String(x.note || '').replace('［止まった］', '［止まった］［途中 ' + (x.copies - n) + '/' + x.copies + '枚］');
+      x.rp = n > 0 ? '足りない' + n + '枚を並べた' : '足りている';
+    }
+    else x.rp = (came === true ? '出た1枚を数えた・' : '') + (n > 0 ? (fail ? 'もう一度' + n + '枚を並べた' : '残り' + n + '枚を並べた') : (fail ? 'やめた' : came === true ? '残りなし' : '刷らない'));
+    if (n > 0 && r.id) QUEUE.splice(QUEUE.indexOf(x) + 1, 0, { title: x.title, spec: x.spec + (fail ? '・刷り直し' : part(x) && part(x).stop ? '・足し' : '・残り'), copies: n, payload: { label: x.payload.label, values: x.payload.values, copies: n }, held: false, id: r.id, st: '待ち', note: '' });
     BAR_ERR = ''; LAST_HD = LAST_LS = ''; POLL_WAIT = 3000; STILL = 0; poll(); drawBar();
   }, function(m){ x.rping = false; BAR_ERR = m; LAST_HD = LAST_LS = ''; drawBar(); });
 }
@@ -738,12 +781,17 @@ function openDecide(){
   }, showErr);
 }
 var PG = [];
-function decideSheet(g, note){ DEC = { g: g, c: g.counts.slice(), note: note || '' }; DEC_ASK = 0; drawDecide(); }
+// 1.15.0：叩き台はカットの数（カット画面から引き継いだ日）。無い日はラベルの数
+function baseOf(g){ return (g.cut || g.counts).slice(); }
+function decideSheet(g, note){ DEC = { g: g, c: baseOf(g), note: note || '' }; DEC_ASK = 0; drawDecide(); }
 function drawDecide(){
-  var g = DEC.g, h = '<h3>' + esc(g.md) + 'に刷った数（貼り損じは−で引く）</h3>' + (DEC.note ? '<div class="msg warn">' + esc(DEC.note) + '</div>' : '');
+  var g = DEC.g, base = baseOf(g), diff = g.cut ? g.cut.some(function(n, j){ return n !== g.counts[j]; }) : false;
+  var h = '<h3>' + esc(g.md) + (g.cut ? 'のカットの数' : 'に刷った数（貼り損じは−で引く）') + '</h3>' + (DEC.note ? '<div class="msg warn">' + esc(DEC.note) + '</div>' : '');
+  if (g.cut) h += '<div class="msg ' + (diff ? 'warn' : 'ok') + '">' + (diff ? 'カットの数とラベルの数が違うところがあります（' + ic('warn') + '）。在庫にはカットの数を入れます' : 'カットの数とラベルの数は合っています') + '</div>';
   DNAME.forEach(function(nm, j){
-    if (!g.counts[j] && !DEC.c[j]) return;
-    h += '<div class="dr"><div class="t">' + nm + '<small>刷った ' + g.counts[j] + '枚</small></div><button onclick="decStep(' + j + ',-1)">−</button><b class="' + (DEC.c[j] !== g.counts[j] ? 'ch' : '') + '">' + DEC.c[j] + '</b><button onclick="decStep(' + j + ',1)">＋</button></div>';
+    if (!g.counts[j] && !DEC.c[j] && !(g.cut && g.cut[j])) return;
+    var cmp = g.cut ? 'カット ' + g.cut[j] + '本／ラベル ' + g.counts[j] + '枚' + (g.cut[j] !== g.counts[j] ? ' ⚠' : '') : '刷った ' + g.counts[j] + '枚';
+    h += '<div class="dr"><div class="t">' + nm + '<small' + (g.cut && g.cut[j] !== g.counts[j] ? ' style="color:var(--ng)"' : '') + '>' + cmp + '</small></div><button onclick="decStep(' + j + ',-1)">−</button><b class="' + (DEC.c[j] !== base[j] ? 'ch' : '') + '">' + DEC.c[j] + '</b><button onclick="decStep(' + j + ',1)">＋</button></div>';
   });
   var tot = DEC.c.reduce(function(a, x){ return a + x; }, 0);
   h += '<div class="dsum">在庫に入れる数：計 ' + tot + '枚（カットの日は ' + esc(g.md) + '）。決定したら、あとは在庫カウンターで直します</div>';
@@ -758,13 +806,13 @@ function decGo(){
   if (!DEC_ASK || Date.now() - DEC_ASK > 3000) { DEC_ASK = Date.now(); drawDecide(); setTimeout(function(){ if (DEC_ASK && Date.now() - DEC_ASK >= 3000 && !DEC_BUSY) { DEC_ASK = 0; if ($('decGo')) drawDecide(); } }, 3100); return; }
   DEC_ASK = 0; DEC_BUSY = true; drawDecide();
   var g = DEC.g;
-  call('ui_decide', [g.date, g.ids, DEC.c], function(r){
+  call('ui_decide', [g.date, g.ids, DEC.c, g.cut || null], function(r){
     DEC_BUSY = false;
     if (r && /開き直して/.test(r.error || '')) { reopenDecide(g); return; }
     if (!r || !r.ok) { showErr((r && r.error) || '決定できませんでした'); return; }
     QUEUE.forEach(function(x){ if (g.ids.indexOf(x.id) >= 0) x.note = String(x.note || '').replace('［決定待ち］', '［決定済み］'); });
     LAST_HD = LAST_LS = ''; drawBar();
-    openSheet('<h3>在庫に入れました</h3><div class="msg ok">' + esc(r.md) + 'カット ' + r.total + '枚' + (r.total !== r.printed ? '（刷った ' + r.printed + '枚）' : '') + '</div>' + '<div class="acts"><button class="btn sub" onclick="closeSheet();endBar()">閉じる</button></div>');
+    openSheet('<h3>在庫に入れました</h3><div class="msg ok">' + esc(r.md) + 'カット ' + r.total + '枚' + (r.total !== r.printed ? '（ラベル ' + r.printed + '枚）' : '') + '</div>' + '<div class="acts"><button class="btn sub" onclick="closeSheet();endBar()">閉じる</button></div>');
     call('ui_pending', [], function(p){ if (p && p.ok) drawPend(p.groups.map(function(x){ return { md: x.md, total: x.counts.reduce(function(a, y){ return a + y; }, 0) }; })); }, function(){});
   }, function(m){ DEC_BUSY = false; showErr(m + '（届いたか分からないので、開き直して確かめてください）'); });
 }
@@ -774,10 +822,11 @@ function reopenDecide(g0){
   call('ui_pending', [], function(r){
     var g = r && r.ok && r.groups.filter(function(x){ return x.date === g0.date; })[0];
     if (!g) { showErr('この日の決定待ちはもうありません（ほかの人が決定したかもしれません）'); return; }
-    var c = g.counts.map(function(n, j){ return Math.max(0, n + (old.c[j] - old.g.counts[j])); });
+    var ob = baseOf(old.g), nb = baseOf(g);
+    var c = nb.map(function(n, j){ return Math.max(0, n + (old.c[j] - ob[j])); });
     var more = g.counts.map(function(n, j){ return n - old.g.counts[j]; }), msg = [];
     more.forEach(function(d, j){ if (d) msg.push(DNAME[j] + (d > 0 ? ' +' : ' ') + d); });
-    DEC = { g: g, c: c, note: '刷り終わった分を足しました（' + (msg.join('・') || '増えた分なし') + '）。数を確かめてから決定してください' };
+    DEC = { g: g, c: c, note: g.cut ? '開き直しました（ラベルの増えた分：' + (msg.join('・') || 'なし') + '）。在庫に入れる数はカットの数のままです' : '刷り終わった分を足しました（' + (msg.join('・') || '増えた分なし') + '）。数を確かめてから決定してください' };
     DEC_ASK = 0; drawDecide();
   }, showErr);
 }
