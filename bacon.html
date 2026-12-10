@@ -3,6 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ベーコンカット">
+<meta name="theme-color" content="#f6f4f0">
+<meta name="application-name" content="ベーコンカット">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="bacon.webmanifest">
+<link rel="apple-touch-icon" href="bacon-180.png">
+<link rel="icon" type="image/png" href="bacon-192.png">
 <title>ベーコンカット</title>
 <!-- 2026-12-06 カットの記録を記録専用の係へ送る（ラベル発行へのとき）。 【山水】ベーコンカット（⑩ 11/25・切り方 11/30・声 12/01・ラベルへ引き継ぎ 12/01）。元はベーコンカットのチャットで作った Claude の中の画面（https://claude.ai/artifact/81QvW8jQuiSbRRUAF9GXik ）。
      sansui-label に bacon.html として置く。繰り越しは受付（ラベル発行の Apps Script）の zk_data から読む。
@@ -513,6 +522,8 @@ if(S.blocks.length)recompute();showBuf();render();
 if(S.view==='setup')loadCarry();
 setTimeout(flushLog,3000);
 }
+/* ホーム画面に追加したとき、アプリとして開くため（12/10。ラベル発行・在庫カウンターと同じ sw.js） */
+if ('serviceWorker' in navigator && /github\.io$/.test(location.hostname)) { try { navigator.serviceWorker.register('sw.js').catch(function(){}); } catch (e) {} }
 </script>
 </body>
 </html>
