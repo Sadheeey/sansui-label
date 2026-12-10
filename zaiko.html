@@ -12,6 +12,7 @@
 <link rel="manifest" href="zaiko.webmanifest">
 <link rel="apple-touch-icon" href="zaiko-180.png">
 <link rel="icon" type="image/png" href="zaiko-192.png">
+<meta name="zk-page" content="在庫 1.2.0">
 <title>在庫カウンター</title>
 <!-- 【山水】在庫カウンター（#25：商品在庫・仕込み在庫・ベーコンの塩漬け中）。受付（ラベル発行の Apps Script）の zk_data / zk_add を呼ぶ -->
 <style>
@@ -24,7 +25,6 @@ html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 body{background:var(--bg);color:var(--ink);font-family:-apple-system,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;font-size:16px;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
 header{flex:none;display:flex;align-items:center;gap:8px;padding:16px 16px 8px;border-bottom:1px solid var(--line)}
 header h1{flex:1;font-size:18px;font-weight:600;margin:0}
-header a{font-size:13px;color:var(--sub);text-decoration:none;border:1px solid var(--line);border-radius:16px;padding:8px 16px;background:#fff}
 nav{flex:none;padding:8px 16px;display:flex;gap:8px;overflow-x:auto;border-bottom:1px solid var(--line);scrollbar-width:none}
 nav::-webkit-scrollbar{display:none}
 nav button{flex:none;border:1px solid var(--line);background:#fff;border-radius:16px;padding:8px 16px;font-size:14px;color:var(--sub)}
@@ -78,13 +78,14 @@ h2{font-size:13px;color:var(--sub);margin:16px 0 8px;padding-left:16px;font-weig
 </style>
 </head>
 <body>
-<header><h1>在庫カウンター</h1><a href="./">ラベル発行へ</a></header>
+<header><h1>在庫カウンター</h1></header>
 <nav id="nav"></nav>
 <main id="list"><div id="load">読み込み中…</div></main>
 <div id="toast"></div>
 <div id="sheet"><div class="in" id="sheetIn"></div></div>
 <script>
 var EXEC = 'https://script.google.com/macros/s/AKfycbxVxiq_zZ6LFz_cWhz-RmKAFZ2ccub7rMukNTPgRcwmVwTB3gzC7A7fm0Pg1Ume7xG0/exec'; // リポジトリには書かない。公開するときに受付のURLへ置き換える
+var PAGE = '在庫 1.2.0';   // 画面の版（上の meta zk-page と同じにする）。新しい版が公開されたら、戻ったときに入れ替える
 var D = null, filter = '', PEND = {}, TIMER = {}, BUSY = {}, PTO = {}, SENT = {}, NEEDLOAD = false, CALC = null;
 // PEND：まだ送っていない差／PTO：電卓で入れた、まだ送っていない「今の数」／SENT：送って返事を待っている分（1行に1つずつ順に送る・12/10）
 // BUSY：ベーコンの期限ごとの直しを送っているところ
@@ -104,7 +105,11 @@ if ('serviceWorker' in navigator && /github\.io$/.test(location.hostname)) { try
 function load(){
   call({ action: 'zk_data' }, function(d){
     if (!d || !d.ok) { $('list').innerHTML = '<div class="msg ng">読み込めませんでした：' + esc(d && d.error) + '</div>'; return; }
-    D = d; drawNav(); draw(); sendKept();
+    var st = null; try { st = JSON.parse(sessionStorage.getItem('zk-state') || 'null'); sessionStorage.removeItem('zk-state'); } catch (e) {}
+    if (st && typeof st.f === 'string') filter = st.f;
+    D = d; if (filter && groups().indexOf(filter) < 0) filter = '';
+    drawNav(); draw(); if (st && st.y) $('list').scrollTop = st.y;
+    sendKept();
   }, function(m){ $('list').innerHTML = '<div class="msg ng">読み込めませんでした：' + esc(m) + '</div>'; });
 }
 function groups(){ var g = []; D.items.forEach(function(it){ if (g.indexOf(it.group) < 0) g.push(it.group); }); return g; }
@@ -339,12 +344,24 @@ $('sheet').addEventListener('click', function(e){ if (e.target === this) closeSh
 window.addEventListener('pagehide', function(){ flushAll(true); });
 document.addEventListener('visibilitychange', function(){
   if (document.hidden) { flushAll(true); return; }
-  if (idle()) load();
+  if (idle()) { load(); checkPage(); }
 });
 document.addEventListener('gesturestart', function(e){ e.preventDefault(); });
 load();
 
-// 下に引っぱって更新（ホーム画面から開くとブラウザの更新ボタンが無いため）。入れかけの数は下書きとして残る
+// 画面の新しい版があるか確かめ、あれば今のまとまり・位置のまま入れ替える（12/10 北村さん：裏側を直したときも自動で）
+// 送っている途中・電卓を開いているときは入れ替えない（次に戻ったときにまた確かめる）
+function checkPage(){
+  if (!/github\.io$/.test(location.hostname)) return;
+  fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
+    var m = t.match(/<meta name="zk-page" content="([^"]+)">/);
+    if (!m || m[1] === PAGE || !idle() || $('sheet').style.display === 'flex') return;
+    try { sessionStorage.setItem('zk-state', JSON.stringify({ f: filter, y: $('list').scrollTop })); } catch (e) {}
+    location.replace(location.pathname + '?v=' + encodeURIComponent(m[1]));   // 版をつけて読むので、古い画面の控えを使わない
+  }).catch(function(){});
+}
+
+// 下に引っぱって更新：数だけ読み直す（画面は読み直さないので、まとまり・位置はそのまま・12/10 北村さん）。新しい画面の版があれば入れ替える
 (function(){
   var m = $('list'), y0 = null, dy = 0, P = document.createElement('div'); P.id = 'ptr'; m.parentNode.insertBefore(P, m);
   m.addEventListener('touchstart', function(e){ y0 = m.scrollTop <= 0 ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
@@ -355,7 +372,7 @@ load();
   }, { passive: true });
   m.addEventListener('touchend', function(){
     P.style.transition = '';
-    if (y0 != null && dy > 120 && m.scrollTop <= 0) { P.style.height = '40px'; P.textContent = '更新しています…'; setTimeout(function(){ location.reload(); }, 50); }
+    if (y0 != null && dy > 120 && m.scrollTop <= 0) { P.style.height = '40px'; P.textContent = '更新しています…'; flushAll(); reload(); checkPage(); setTimeout(function(){ P.style.height = '0'; }, 600); }
     else P.style.height = '0';
     y0 = null; dy = 0;
   });
