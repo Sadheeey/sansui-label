@@ -3,8 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ベーコンカット">
+<meta name="theme-color" content="#f6f4f0">
+<meta name="application-name" content="ベーコンカット">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="bacon.webmanifest">
+<link rel="apple-touch-icon" href="bacon-180.png">
+<link rel="icon" type="image/png" href="bacon-192.png">
 <title>ベーコンカット</title>
-<!-- 【山水】ベーコンカット（⑩ 11/25・切り方 11/30・声 12/01・ラベルへ引き継ぎ 12/01）。元はベーコンカットのチャットで作った Claude の中の画面（https://claude.ai/artifact/81QvW8jQuiSbRRUAF9GXik ）。
+<!-- 2026-12-06 カットの記録を記録専用の係へ送る（ラベル発行へのとき）。 【山水】ベーコンカット（⑩ 11/25・切り方 11/30・声 12/01・ラベルへ引き継ぎ 12/01）。元はベーコンカットのチャットで作った Claude の中の画面（https://claude.ai/artifact/81QvW8jQuiSbRRUAF9GXik ）。
      sansui-label に bacon.html として置く。繰り越しは受付（ラベル発行の Apps Script）の zk_data から読む。
      受付の住所が入っていない（Claude の中で開いた）ときだけ、これまでどおり明細一覧表「ベーコン在庫」を直接読む。
      カットの計算・画面は Claude の中の画面と同じ（11/30 等分中心）。違うのは繰り越しの読み先だけ -->
@@ -87,6 +96,7 @@ button.vc.on{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:
 .aj span{font-size:12px;color:var(--sub)}
 .aj.ch b{color:var(--ac)}
 #sum{flex:0 1 auto;min-height:72px;max-height:22dvh}
+#vDone{overflow-y:auto}
 @media(max-height:680px){#ins{font-size:22px}.cell b{font-size:17px}.disp b{font-size:32px}.disp{min-height:48px}}
 </style>
 </head>
@@ -125,7 +135,7 @@ button.vc.on{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:
   <div class="adj" id="adj"></div>
   <textarea id="sum" readonly></textarea>
   <button class="pri big" id="tolabel">ラベル発行へ（この数を引き継ぐ）</button>
-  <div class="row"><button class="grow" id="copy">コピー</button><button class="grow" id="reset">新しいカットを始める</button></div>
+  <div class="row"><button class="grow" id="copy">コピー</button><button class="grow" id="reset">新しいカットを始める（2回押す）</button></div>
   <div class="note">重さは3けた（塊は1000g以上なら4けた）押すと自動で決定。100g未満のときだけ「決定」。<br>規格：160＝157〜176／180＝177〜195／200＝196〜214（215は約10g削って200）／220＝216〜235／240＝236〜255（256以上は削って240）／157未満は規格外。</div>
 </div>
 
@@ -134,9 +144,27 @@ button.vc.on{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:
 const G=[160,180,200,220,240];
 const PL={160:[157,176],180:[177,195],200:[196,214],220:[216,235],240:[236,250]};
 const cen=g=>(PL[g][0]+PL[g][1])/2;
+/* 狙う重さ（12/06 北村さん）：160は規格外に落ちないよう180寄り、240は切り落としが増えないよう220寄りで切る。ほかは真ん中 */
+const AIM={160:172,180:186,200:205,220:225,240:239};
+/* 下限ぎりぎりを避ける：1本あたり下に何g余裕がほしいか（160は外れると規格外なので大きく）。上は240だけ削れば済むので小さく */
+const LOWNEED={160:10,180:6,200:6,220:6,240:5},HIGHNEED={160:3,180:3,200:3,220:3,240:1};
+/* 端数の1本の目安：本体を狙う重さにそろえ、160は172寄り・240は239寄りへ。ただし残りが規格どおりに切れる範囲（tmin〜tmax）の中に収める */
+function oddTarget(odd,main,m,r){
+  const tmax=Math.min(PL[odd][1],r-m*PL[main][0]),tmin=Math.max(PL[odd][0],r-m*PL[main][1]);
+  let t=r-m*AIM[main];if(odd==160)t=Math.max(t,AIM[160]-4);if(odd==240)t=Math.min(t,AIM[240]+4);
+  const lo=Math.max(PL[odd][0]+3,tmin+1),hi=Math.min(PL[odd][1]-3,tmax-1);
+  return lo<=hi?Math.min(Math.max(t,lo),hi):(tmin+tmax)/2}
+function margin(o,w){const main=o.odd?o.list.find(g=>g!==o.odd):o.list[0];if(!main)return 0;const k=o.list.filter(g=>g===main).length;
+  const rest=o.odd?w-oddTarget(o.odd,main,k,w):w;
+  const avg=rest/k,lo=avg-PL[main][0],hi=(main==240?255:PL[main][1])-avg;
+  return 3*Math.max(0,LOWNEED[main]-lo)+Math.max(0,HIGHNEED[main]-hi)}
 const KEY='sansui-bacon-cut-v3';
 const $=id=>document.getElementById(id);
 let S=load()||fresh({160:0,180:2,220:0,240:0});
+/* 前のカットをラベル発行へ引き継いだ後・前の日に終わったカットは、開いたら新しいカットから始める（12/06） */
+{const today=new Date().toDateString(),old=new Date(S.date).toDateString()!==today;
+ const fin=S.view==='done'||(S.blocks.length&&S.blocks.every(B=>B.done));
+ if(S.sent||(old&&(fin||!S.blocks.length))){try{localStorage.setItem(KEY+'-last',JSON.stringify(S))}catch(e){}S=fresh(S.carry)}}
 let hist=[];
 let msg={t:'',w:false};
 let buf='',mode='p',loading=false,lastInv='';
@@ -178,7 +206,7 @@ function opts(w,md){
   for(const o of res){const n2=o.list.filter(g=>g==200).length;const big=md==='big';
     const ne=o.list.filter(g=>g==160||(!big&&g==240)).length;const nl=o.list.filter(g=>g==220||g==240).length;
     const k=o.odd?o.list.length-1:o.list.length;const sp=o.odd?({1:1,2:3,3:30,4:3,5:12,6:12}[k]||10):({1:0,2:0,3:4,4:0,5:2,6:4,7:8}[k]||8);
-    o.sc=n2*(big?4:10)-ne*6+Math.min(o.sl,8)*.6-sp-(o.fb?50:0)+(big?nl*4-(o.list.length>=6?40:o.list.length==5?8:0):0)}
+    o.sc=n2*(big?4:10)-ne*9+Math.min(o.sl,8)*.6-sp-(o.fb?50:0)-(o.fb?0:margin(o,w))+(big?nl*4-(o.list.length>=6?40:o.list.length==5?8:0):0)}
   oc.set(ck,res);return res;
 }
 function optsB(B,w){const all=opts(w,mdOf(B));if(B.fixN>0&&B.pieces.length){const f=all.filter(o=>o.list.length==B.fixN&&!o.fb);if(f.length)return f}return all}
@@ -220,7 +248,7 @@ function instr(B){
   else if(ks.length==1){ins=shape(k)+' → '+L[0]+'×'+k;sub='1本 約'+Math.round(r/k)+'g'}
   else if(ks.length==2&&(t[ks[0]]==1||t[ks[1]]==1)){
     const odd=t[ks[0]]==1&&!(t[ks[1]]==1&&B.plan.odd==ks[1])?ks[0]:ks[1];const main=ks[0]==odd?ks[1]:ks[0];const m=t[main];
-    const tt=Math.round(Math.min(Math.max(r-m*cen(main),PL[odd][0]+3),PL[odd][1]-3));
+    const tt=Math.round(oddTarget(odd,main,m,r));
     const tmax=Math.min(PL[odd][1],r-m*PL[main][0]),tmin=Math.max(PL[odd][0],r-m*PL[main][1]);
     const up=tmax>=PL[odd][1]-1,dn=tmin<=PL[odd][0]+1;
     const hint=up&&dn?'':up?'（↑大きめ）':dn?'（↓小さめ）':'（→ちょうど）';
@@ -313,7 +341,7 @@ function piece(w){
   if(S.cur===null)return;
   const B=S.blocks[S.cur];snap();if(S.pAt){S.pz+=Date.now()-S.pAt;S.pAt=null}
   if(!B.pieces.length)B.r=B.w;
-  const c=cls(w);B.pieces.push({w,g:c.g,trim:c.trim});B.r-=w;
+  const c=cls(w);B.pieces.push({w,g:c.g,trim:c.trim,t:Date.now(),rb:Math.round(B.r),pl:B.pre?[]:[...B.plan.list],fx:B.fixN||0});B.r-=w;   // t〜fx はカットの記録用（12/06）
   const idx=B.pre?-2:B.plan.list.indexOf(c.g);
   if(idx===-2){B.replan=true;if(B.r<60){B.replan=false;B.plan.list=[];B.done=true}}
   else if(idx>=0){const wasOdd=B.plan.odd&&B.plan.odd===c.g;B.plan.list.splice(idx,1);if(wasOdd||!B.plan.list.includes(B.plan.odd))B.plan.odd=null;if(wasOdd){B.plan.eq0=true;B.plan.p0=B.pieces.length;B.plan.n0=B.plan.list.length}if(B.plan.list.length&&!fits(B.plan.list,B.r))B.replan=true}else B.replan=true;
@@ -339,11 +367,31 @@ function finalCounts(){const{c}=counts();const a=S.fx||{};const F={};for(const g
 $('adj').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const k=t.dataset.ap||t.dataset.am;if(!k)return;
   const F=finalCounts();const cur=F[k];if(t.dataset.am&&cur<=0)return;snap();S.fx=S.fx||{};S.fx[k]=cur+(t.dataset.ap?1:-1);render()});
 const LABEL_URL='https://sadheeey.github.io/sansui-label/';
+/* カットの記録（12/06）…「ラベル発行へ」のとき、Claudeが見る記録用の係（ラベル発行の受付とは別）へ送る。
+   送れなかった分はこの端末に残し、次に開いたとき送り直す。同じカット（開始時刻が同じ）を送り直すと、係は前の記録を書き換える */
+const LOG_URL='https://script.google.com/macros/s/AKfycby50KRgq9FhzqUkcBBl8CE9NfsTApVRYjCoaeG6K2OqJN2NEVaCbbqRjQl_iElzcAtf/exec';const LOGQ=KEY+'-logq';const VER='2026-12-06';
+function logQ(){try{const q=JSON.parse(localStorage.getItem(LOGQ)||'[]');return Array.isArray(q)?q:[]}catch(e){return[]}}
+function setQ(q){try{localStorage.setItem(LOGQ,JSON.stringify(q.slice(-10)))}catch(e){}}
+function dropQ(id){setQ(logQ().filter(x=>x&&x.id!==id))}
+function cutRecord(){const F=finalCounts();const{c,outs}=counts();const d=new Date(S.date);
+  return{action:'cut_log',id:'c'+d.getTime().toString(36),ver:VER,start:S.date,day:d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(),
+    carry:S.carry,counts:{160:c[160],180:c[180],200:c[200],220:c[220],240:c[240]},final:F,outs,ms:elapsed(),
+    blocks:S.blocks.map(B=>({w:B.w,thin:!!B.thin,pre:!!B.pre,done:!!B.done,pieces:B.pieces}))}}
+function sendLog(rec){if(LOG_URL.indexOf('__')===0)return Promise.resolve(false);
+  let body;try{body=JSON.stringify(rec)}catch(e){return Promise.resolve(false)}
+  try{return fetch(LOG_URL,{method:'POST',keepalive:body.length<60000,headers:{'Content-Type':'text/plain;charset=utf-8'},body}).then(r=>r.json()).then(j=>!!(j&&j.ok),()=>false)}catch(e){return Promise.resolve(false)}}   // 係が ok を返したときだけ送れた扱い
+async function flushLog(){const q=logQ();if(!q.length)return;const sent=[];
+  for(const r of q){if(r&&r.id&&await sendLog(r))sent.push(r.id)}
+  if(sent.length)setQ(logQ().filter(x=>x&&!sent.includes(x.id)))}
 function toLabel(){const F=finalCounts();const parts=G.map(g=>g+':'+F[g]).concat(['kiri:'+F.kiri]);const d=new Date(S.date);
   const url=LABEL_URL+'#cut='+parts.join(',')+'&day='+d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()+'&cid='+encodeURIComponent(S.date);   // cid＝このカットの印（12/10：ラベル発行がカットの数を受付に残す。2回押しても上書き）
   if(vwant)vToggle();
-  if(location.hostname==='sadheeey.github.io'){location.href=url;return}
-  const w=window.open(url,'_blank');if(!w){$('tolabel').textContent='開けませんでした。ここを押して開く';$('tolabel').onclick=()=>{window.open(url,'_blank')}}}
+  let rec=null;try{rec=cutRecord();setQ(logQ().filter(x=>x&&x.id!==rec.id).concat([rec]))}catch(e){}
+  S.sent=true;save();   // 戻ってきたら新しいカットから始まる
+  if(location.hostname==='sadheeey.github.io'){let gone=false;const go=()=>{if(gone)return;gone=true;location.href=url};
+    if(rec)sendLog(rec).then(ok=>{if(ok)dropQ(rec.id);go()});setTimeout(go,rec?1500:0);return}
+  const w=window.open(url,'_blank');if(!w){$('tolabel').textContent='開けませんでした。ここを押して開く';$('tolabel').onclick=()=>{window.open(url,'_blank')}}
+  if(rec)sendLog(rec).then(ok=>{if(ok)dropQ(rec.id)})}
 $('tolabel').addEventListener('click',toLabel);
 function finish(){if(S.t0&&!S.tEnd){if(S.pAt){S.pz+=Date.now()-S.pAt;S.pAt=null}S.tEnd=Date.now()}S.view='done';render()}
 
@@ -357,7 +405,7 @@ function resetBtn(btn,label){
   if(keep){const F=finalCounts();a=S.carry[160]-S.carry[240]+F[160]-F[240];b=S.carry[180]-S.carry[220]+F[180]-F[220]}
   S=fresh(keep?{160:Math.max(a,0),240:Math.max(-a,0),180:Math.max(b,0),220:Math.max(-b,0)}:S.carry);
   armed=0;btn.textContent=label;msg={t:'',w:false};render();loadCarry()}
-$('reset').addEventListener('click',()=>resetBtn($('reset'),'新しいカットを始める'));
+$('reset').addEventListener('click',()=>resetBtn($('reset'),'新しいカットを始める（2回押す）'));
 $('reset1').addEventListener('click',()=>resetBtn($('reset1'),'やり直す'));
 /* 声で入れる（2026/12/01・置き場 #29）。量った重さを言うと入る。「にーにーご」のような1けたずつでもよい。「違う」「戻す」で1つ戻す */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -472,7 +520,10 @@ async function loadCarry(){
 }
 if(S.blocks.length)recompute();showBuf();render();
 if(S.view==='setup')loadCarry();
+setTimeout(flushLog,3000);
 }
+/* ホーム画面に追加したとき、アプリとして開くため（12/10。ラベル発行・在庫カウンターと同じ sw.js） */
+if ('serviceWorker' in navigator && /github\.io$/.test(location.hostname)) { try { navigator.serviceWorker.register('sw.js').catch(function(){}); } catch (e) {} }
 </script>
 </body>
 </html>
