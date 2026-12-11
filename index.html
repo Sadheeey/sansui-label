@@ -38,7 +38,8 @@ nav button.st{padding:8px 16px}
 nav button.st::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px;background:var(--c)}
 nav button.st.on{background:var(--c);border-color:var(--c)}
 nav button.st.on::before{background:#fff}
-main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:8px 16px 24px}
+main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:8px 16px 24px;touch-action:pan-y}
+.ghost{position:fixed;overflow:hidden;padding:8px 16px 24px;background:var(--bg);pointer-events:none;z-index:5} /* 12/12：横スワイプのとき、となりの品目を指について見せる */
 .card{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:8px;padding:16px;margin-bottom:8px}
 .card.s-冷凍{border-left-color:var(--frz)}
 .card.s-冷蔵{border-left-color:var(--ref)}
@@ -328,18 +329,59 @@ $('nav').onclick = function(e){
   else filter = b.dataset.k;
   drawNav(); draw(); $('list').scrollTop = 0;
 };
-// 12/10：横にスワイプすると、となりの品目へ（左へ払う＝次・右へ払う＝前・端で止まる。在庫カウンターと同じ）
+// 12/12：横にスワイプすると、指について一覧が動き、となりの品目が横から出てくる（Shopify の注文画面のような見せ方・北村さん y）
+//   左へ払う＝次・右へ払う＝前。幅の3割を超えるか、すばやく払えば切り替わり、足りなければ元に戻る。端ではゴムのように少しだけ動いて戻る
 (function(){
-  var m = $('list'), x0 = null, y0 = 0;
-  m.addEventListener('touchstart', function(e){ if (e.touches.length !== 1) { x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
-  m.addEventListener('touchend', function(e){
-    if (x0 == null || !D || ($('sheet') && $('sheet').style.display === 'flex')) { x0 = null; return; }
-    var t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
-    if (Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 2) return;   // 縦のスクロール・ボタンを押しただけは除く
-    var g = groups(), i = g.indexOf(filter) + (dx < 0 ? 1 : -1);
-    if (i < 0 || i >= g.length) return;   // 端では止まる
-    filter = g[i]; drawNav(); draw(); $('list').scrollTop = 0;
+  var m = $('list'), x0 = null, y0 = 0, t0 = 0, lock = '', rect = null, W = 0, nx = null, G = null, busy = false;
+  function sheetOpen(){ return $('sheet') && $('sheet').style.display === 'flex'; }
+  function listOf(k){ var h = ''; D.labels.forEach(function(l){ if (group(l) === k && (!sfilter || l.storage === sfilter)) h += card(l); }); return h || '<div class="msg warn">出せるラベルがありません</div>'; }
+  function ghost(d){   // d：1＝次（右から出る）・-1＝前（左から出る）
+    if (nx && nx.d === d) return;
+    if (G) { G.remove(); G = null; }
+    var g = groups(), i = g.indexOf(filter) + d;
+    nx = { d: d, k: (i >= 0 && i < g.length) ? g[i] : null };
+    if (!nx.k) return;
+    G = document.createElement('div'); G.className = 'ghost';
+    G.style.left = rect.left + 'px'; G.style.top = rect.top + 'px'; G.style.width = rect.width + 'px'; G.style.height = rect.height + 'px';
+    G.innerHTML = listOf(nx.k); document.body.appendChild(G);
+  }
+  function setX(x, anim){
+    var tr = anim ? 'transform .22s ease-out' : 'none';
+    m.style.transition = tr; m.style.transform = x ? 'translateX(' + x + 'px)' : '';
+    if (G) { G.style.transition = tr; G.style.transform = 'translateX(' + (x + (nx.d > 0 ? W : -W)) + 'px)'; }
+  }
+  function clean(){ if (G) { G.remove(); G = null; } nx = null; m.style.transition = 'none'; m.style.transform = ''; busy = false; }
+  function release(dx, dt){
+    var v = Math.abs(dx) / Math.max(dt, 1);
+    busy = true;
+    if (nx && nx.k && (Math.abs(dx) > W * 0.3 || (Math.abs(dx) > 40 && v > 0.4))) {
+      var k = nx.k; setX(nx.d > 0 ? -W : W, true);
+      setTimeout(function(){ filter = k; drawNav(); draw(); m.scrollTop = 0; clean(); }, 230);
+    } else { setX(0, true); setTimeout(clean, 230); }
+  }
+  m.addEventListener('touchstart', function(e){
+    window.HSWIPE = false; lock = '';
+    if (busy || e.touches.length !== 1 || !D || sheetOpen()) { x0 = null; return; }
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now();
   }, { passive: true });
+  m.addEventListener('touchmove', function(e){
+    if (x0 == null || busy) return;
+    var t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+    if (!lock) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;   // ボタンを押しただけは動かさない
+      lock = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v';
+      if (lock === 'h') { window.HSWIPE = true; rect = m.getBoundingClientRect(); W = rect.width; }
+    }
+    if (lock !== 'h') return;
+    if (e.cancelable) e.preventDefault();   // 横に動かしている間は縦にスクロールさせない
+    ghost(dx < 0 ? 1 : -1);
+    setX(nx.k ? dx : dx * 0.3, false);
+  }, { passive: false });
+  m.addEventListener('touchend', function(e){
+    if (lock === 'h' && x0 != null && !busy) release(e.changedTouches[0].clientX - x0, Date.now() - t0);
+    x0 = null; lock = '';
+  });
+  m.addEventListener('touchcancel', function(){ if (lock === 'h' && !busy) release(0, 1); x0 = null; lock = ''; });
 })();
 
 /* ---------- 一覧 ---------- */
@@ -862,12 +904,13 @@ load();
   m.addEventListener('touchstart', function(e){ y0 = m.scrollTop <= 0 ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
   m.addEventListener('touchmove', function(e){
     if (y0 == null) return; dy = e.touches[0].clientY - y0;
+    if (window.HSWIPE) { P.style.height = '0'; return; }   // 横スワイプ中は更新しない
     if (dy <= 0 || m.scrollTop > 0) { P.style.height = '0'; return; }
     P.style.transition = 'none'; P.style.height = Math.min(dy / 2, 48) + 'px'; P.textContent = dy > 120 ? '離すと更新します' : '引っぱって更新';
   }, { passive: true });
   m.addEventListener('touchend', function(){
     P.style.transition = '';
-    if (y0 != null && dy > 120 && m.scrollTop <= 0) { P.style.height = '40px'; P.textContent = '更新しています…'; if (typeof Q === 'object' && typeof store === 'function' && !(window.google && google.script && google.script.run)) store('pull', JSON.stringify({ t: Date.now(), q: Q })); setTimeout(function(){ location.reload(); }, 50); }
+    if (y0 != null && !window.HSWIPE && dy > 120 && m.scrollTop <= 0) { P.style.height = '40px'; P.textContent = '更新しています…'; if (typeof Q === 'object' && typeof store === 'function' && !(window.google && google.script && google.script.run)) store('pull', JSON.stringify({ t: Date.now(), q: Q })); setTimeout(function(){ location.reload(); }, 50); }
     else P.style.height = '0';
     y0 = null; dy = 0;
   });
