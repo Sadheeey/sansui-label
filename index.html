@@ -24,7 +24,7 @@ input,textarea{-webkit-user-select:text;user-select:text} /* 入力欄だけは�
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 body{background:var(--bg);color:var(--ink);font-family:-apple-system,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;font-size:16px;
   display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
-header{flex:none;display:flex;align-items:center;gap:8px;padding:16px 16px 8px}
+header{flex:none;display:flex;align-items:center;gap:8px;padding:36px 16px 8px} /* 12/11：iPhone（iOS 26）が画面の一番上の帯をぼかすので、見出しをその下へ（北村さん y） */
 header h1{font-size:18px;font-weight:600;margin:0}
 header #dev{flex:1;min-width:0;font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header a{font-size:13px;color:var(--sub);text-decoration:none;border:1px solid var(--line);border-radius:16px;padding:8px 16px;background:#fff}
