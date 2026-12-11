@@ -28,8 +28,9 @@ header{flex:none;display:flex;align-items:center;gap:8px;padding:16px 16px 8px}
 header h1{font-size:18px;font-weight:600;margin:0}
 header #dev{flex:1;min-width:0;font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header a{font-size:13px;color:var(--sub);text-decoration:none;border:1px solid var(--line);border-radius:16px;padding:8px 16px;background:#fff}
-nav{flex:none;padding:8px 16px;display:flex;gap:8px;overflow-x:auto;border-bottom:1px solid var(--line);scrollbar-width:none}
-nav::-webkit-scrollbar{display:none}
+nav{flex:none;padding:8px 0;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--line)}
+nav .nr{display:flex;gap:8px;overflow-x:auto;padding:0 16px;scrollbar-width:none}
+nav .nr::-webkit-scrollbar{display:none}
 nav button{flex:none;border:1px solid var(--line);background:#fff;border-radius:16px;padding:8px 16px;font-size:14px;color:var(--sub)}
 nav button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 nav .sep{flex:none;width:1px;background:var(--line);margin:0}
@@ -127,7 +128,7 @@ footer .meta a{color:var(--sub)}
 </style>
 </head>
 <body>
-<header><h1>ラベル発行</h1><span id="dev">店のPC 確認中…</span><a href="zaiko.html" id="zkLink">在庫カウンター</a></header>
+<header><h1>ラベル発行</h1><span id="dev">店のPC 確認中…</span></header>
 <nav id="nav"></nav>
 <main id="list"><div id="load">読み込み中…</div></main>
 <div id="bar"><div class="hd" id="barHd"></div><div class="ls" id="barLs"></div></div>
@@ -202,7 +203,6 @@ function labelDate(s){ var p = String(s).split('-'); return p.length === 3 ? (p[
 /* ---------- 読み込み ---------- */
 if ('serviceWorker' in navigator && /github\.io$/.test(location.hostname)) { try { navigator.serviceWorker.register('sw.js').catch(function(){}); } catch (e) {} }
 function load(){
-  if (window.google && google.script && google.script.run) { var zl = $('zkLink'); if (zl) zl.style.display = 'none'; }
   call('ui_data', [], function(d){
     if (!d || !d.ok) { $('list').innerHTML = '<div class="msg ng">読み込めませんでした：' + esc(d && d.error) + '</div>'; return; }
     D = d; drawDev(d.device); if (!applyCut()) applyDrafts(); sendCut(); keepQ(); drawNav(); draw(); sum(); drawPend(d.pending); addStopped(d.stopped);
@@ -308,16 +308,19 @@ function drawDev(dv){
 }
 // 絞り込みのボタンは短い名前にする（横に並べても場所をとらないように）
 var SHORT = { '生ベーコン': 'ベーコン', '食べる焼豚タレ': 'タレ', '半熟味玉': '味玉', '醤蘿蔔': '大根', 'はしのはし': 'はし' };
-var STORES = [['冷凍', 'var(--frz)'], ['冷蔵', 'var(--ref)'], ['常温', 'var(--amb)']];
+var STORES = [['冷蔵', 'var(--ref)'], ['冷凍', 'var(--frz)'], ['常温', 'var(--amb)']];   // 12/10：上の段は保存の仕方、下の段は品目（「全部」はなし）
 function group(l){ var k = String(l.item || 'その他').replace(/（.*$/, '').replace(/\(.*$/, ''); return SHORT[k] || k; }
-function shown(l){ return (!filter || group(l) === filter) && (!sfilter || l.storage === sfilter); }
-function groups(){ var m = [], seen = {}; D.labels.forEach(function(l){ var k = group(l); if (!seen[k]) { seen[k] = 1; m.push(k); } }); return m; }
+function shown(l){ return group(l) === filter && (!sfilter || l.storage === sfilter); }
+// 下の段の品目：保存の仕方を選んでいれば、その保存のラベルがある品目だけ
+function groups(){ var m = [], seen = {}; D.labels.forEach(function(l){ if (sfilter && l.storage !== sfilter) return; var k = group(l); if (!seen[k]) { seen[k] = 1; m.push(k); } }); return m; }
+function fixFilter(){ var g = groups(); if (g.indexOf(filter) < 0) filter = g[0] || ''; }
 function drawNav(){
-  var h = '';
-  STORES.forEach(function(x){ h += '<button class="st' + (sfilter === x[0] ? ' on' : '') + '" style="--c:' + x[1] + '" data-s="' + x[0] + '">' + x[0] + '</button>'; });
-  h += '<span class="sep"></span><button class="' + (filter ? '' : 'on') + '" data-k="">全部</button>';
-  groups().forEach(function(k){ h += '<button class="' + (filter === k ? 'on' : '') + '" data-k="' + esc(k) + '">' + esc(k) + '</button>'; });
-  $('nav').innerHTML = h;
+  fixFilter();
+  var a = '', b = '';
+  STORES.forEach(function(x){ a += '<button class="st' + (sfilter === x[0] ? ' on' : '') + '" style="--c:' + x[1] + '" data-s="' + x[0] + '">' + x[0] + '</button>'; });
+  groups().forEach(function(k){ b += '<button class="' + (filter === k ? 'on' : '') + '" data-k="' + esc(k) + '">' + esc(k) + '</button>'; });
+  $('nav').innerHTML = '<div class="nr">' + a + '</div><div class="nr" id="navG">' + b + '</div>';
+  var on = $('navG').querySelector('button.on'); if (on && on.scrollIntoView) try { on.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) {}   // 選んだ品目を下の段で見える所へ
 }
 $('nav').onclick = function(e){
   var b = e.target.closest('button'); if (!b) return;
@@ -325,6 +328,19 @@ $('nav').onclick = function(e){
   else filter = b.dataset.k;
   drawNav(); draw(); $('list').scrollTop = 0;
 };
+// 12/10：横にスワイプすると、となりの品目へ（左へ払う＝次・右へ払う＝前・端で止まる。在庫カウンターと同じ）
+(function(){
+  var m = $('list'), x0 = null, y0 = 0;
+  m.addEventListener('touchstart', function(e){ if (e.touches.length !== 1) { x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  m.addEventListener('touchend', function(e){
+    if (x0 == null || !D || ($('sheet') && $('sheet').style.display === 'flex')) { x0 = null; return; }
+    var t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+    if (Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 2) return;   // 縦のスクロール・ボタンを押しただけは除く
+    var g = groups(), i = g.indexOf(filter) + (dx < 0 ? 1 : -1);
+    if (i < 0 || i >= g.length) return;   // 端では止まる
+    filter = g[i]; drawNav(); draw(); $('list').scrollTop = 0;
+  }, { passive: true });
+})();
 
 /* ---------- 一覧 ---------- */
 function lab(id){ for (var i = 0; i < D.labels.length; i++) if (D.labels[i].id === id) return D.labels[i]; return null; }
@@ -851,7 +867,7 @@ load();
   }, { passive: true });
   m.addEventListener('touchend', function(){
     P.style.transition = '';
-    if (y0 != null && dy > 120 && m.scrollTop <= 0) { P.style.height = '40px'; P.textContent = '更新しています…'; if (typeof Q === 'object' && typeof store === 'function' && $('zkLink')) store('pull', JSON.stringify({ t: Date.now(), q: Q })); setTimeout(function(){ location.reload(); }, 50); }
+    if (y0 != null && dy > 120 && m.scrollTop <= 0) { P.style.height = '40px'; P.textContent = '更新しています…'; if (typeof Q === 'object' && typeof store === 'function' && !(window.google && google.script && google.script.run)) store('pull', JSON.stringify({ t: Date.now(), q: Q })); setTimeout(function(){ location.reload(); }, 50); }
     else P.style.height = '0';
     y0 = null; dy = 0;
   });
