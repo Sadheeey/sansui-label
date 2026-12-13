@@ -8,9 +8,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500&display=swap" rel="stylesheet">
 <style>
-/* 【山水】弁当の巻き紙（172×297mm）の「消費期限：」の横に日付だけを刷る画面 v1.1.0
+/* 【山水】弁当の巻き紙（172×297mm）の「消費期限：」の横に日付だけを刷る画面 v1.2.0
    位置は写真から測った値（巻き紙の左から95mm・上から259mm）。試し刷りで合わせ、合わせた値はこの端末に残る。
-   v1.1.0：スマホ（iPhone）は用紙がA4しか選べないので、A4の紙の上で巻き紙が来る場所（真ん中寄せ＝左から19mm）に刷る形を足し、はじめはA4にした。 */
+   v1.1.0：スマホ（iPhone）は用紙がA4しか選べないので、A4の紙の上で巻き紙が来る場所（真ん中寄せ＝左から19mm）に刷る形を足し、はじめはA4にした。
+   v1.2.0：iPhone→MFC-J6580CDW（トレイ1・A4）で巻き紙に1枚刷った結果、日付が左右+16.6mm・上下−19mmずれたので、A4のはじめの位置を左78.5mm・上278mmに。文字は10.5pt。位置は用紙ごとに別に残す。 */
 :root{
   --ink:#1E1B1A; --sub:#6b6461; --line:#d9d3cf; --bg:#FAF8F5; --accent:#7A1E2C;
 }
@@ -137,22 +138,24 @@ summary{font-size:14px;color:var(--sub);cursor:pointer}
 
 <script>
 (function(){
-  var DEF = {x:95, y:259, f:12};          // 巻き紙の左から95mm・上から259mm（日付の高さの真ん中）・12pt
+  // はじめの位置（日付の左はし・高さの真ん中、mm）。A4は12/13の巻き紙1枚の実測で直した値
+  var DEFS = {a4:{x:78.5, y:278, f:10.5}, maki:{x:95, y:259, f:10.5}};
   var PAPER = {a4:{w:210,h:297,off:19}, maki:{w:172,h:297,off:0}};   // A4は巻き紙（172mm）が真ん中に来るので左に19mmの余り
   var PKEY = 'sansui_kigen_paper_v1';
   var paper = (function(){ try{ var v=localStorage.getItem(PKEY); if(v==='a4'||v==='maki') return v; }catch(e){} return 'a4'; })();
   var pageStyle = document.createElement('style'); document.head.appendChild(pageStyle);
-  var KEY = 'sansui_kigen_pos_v1';
-  var pos = load();
+  var KEY = 'sansui_kigen_pos_v2_';   // 用紙ごとに別に残す
+  var pos;
   var $ = function(id){return document.getElementById(id)};
   var dEl=$('d'), nEl=$('n'), err=$('err');
 
+  function def(){ var d=DEFS[paper]; return {x:d.x, y:d.y, f:d.f}; }
   function load(){
-    try{ var s=JSON.parse(localStorage.getItem(KEY)||'null');
+    try{ var s=JSON.parse(localStorage.getItem(KEY+paper)||'null');
       if(s && isFinite(s.x) && isFinite(s.y) && isFinite(s.f)) return s; }catch(e){}
-    return {x:DEF.x, y:DEF.y, f:DEF.f};
+    return def();
   }
-  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(pos)); }catch(e){} }
+  function save(){ try{ localStorage.setItem(KEY+paper, JSON.stringify(pos)); }catch(e){} }
 
   function ymd(add){
     var t=new Date(); t.setDate(t.getDate()+add);
@@ -180,9 +183,10 @@ summary{font-size:14px;color:var(--sub);cursor:pointer}
   function setPaper(p){
     paper=p; try{ localStorage.setItem(PKEY,p); }catch(e){}
     var P=PAPER[p];
-    // 1枚が2ページに分かれないよう、中身の高さは紙より12mm短くする（iPhoneは紙のふちに余白を取るため。日付は259mmなので入る）
+    // 1枚が2ページに分かれないよう、中身の高さは紙より12mm短くする（iPhoneは紙のふちに余白を取るため。日付は上から278mmまでなので入る）
     pageStyle.textContent='@page{size:'+P.w+'mm '+P.h+'mm;margin:0}@media print{:root{--pw:'+P.w+'mm;--ph:'+(P.h-12)+'mm}}';
     document.querySelectorAll('[data-p]').forEach(function(b){ b.classList.toggle('on', b.dataset.p===p); });
+    pos=load(); if($('xv')) refresh();
   }
   document.querySelectorAll('[data-p]').forEach(function(b){ b.addEventListener('click',function(){ setPaper(b.dataset.p); }); });
   setPaper(paper);
@@ -208,7 +212,7 @@ summary{font-size:14px;color:var(--sub);cursor:pointer}
       save(); refresh();
     });
   });
-  $('reset').addEventListener('click',function(){ pos={x:DEF.x,y:DEF.y,f:DEF.f}; save(); refresh(); });
+  $('reset').addEventListener('click',function(){ pos=def(); save(); refresh(); });
 
   function build(n, test){
     var box=$('sheets'); box.innerHTML='';
