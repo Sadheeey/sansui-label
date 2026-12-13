@@ -2,25 +2,27 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>消費期限の印刷（弁当の巻き紙）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500&display=swap" rel="stylesheet">
 <style>
-/* 【山水】弁当の巻き紙（172×297mm）の「消費期限：」の横に日付だけを刷る画面 v1.2.3
+/* 【山水】弁当の巻き紙（172×297mm）の「消費期限：」の横に日付だけを刷る画面 v1.2.4
    位置は写真から測った値（巻き紙の左から95mm・上から259mm）。試し刷りで合わせ、合わせた値はこの端末に残る。
    v1.1.0：スマホ（iPhone）は用紙がA4しか選べないので、A4の紙の上で巻き紙が来る場所（真ん中寄せ＝左から19mm）に刷る形を足し、はじめはA4にした。
    v1.2.0：iPhone→MFC-J6580CDW（トレイ1・A4）で巻き紙に1枚刷った結果、日付が左右+16.6mm・上下−19mmずれたので、A4のはじめの位置を左78.5mm・上278mmに。文字は10.5pt。位置は用紙ごとに別に残す。
    v1.2.1：2枚目で位置はほぼ合った。ずれたとき用に右の余白を使い、左右を3mm右へ（81.5mm・北村さん）。
    v1.2.2：北村さんがiPhoneで合わせて決めた値（左81.5mm・上277mm・8pt）をA4のはじめの値にした（12/13）。
-   v1.2.3：iPhoneで画面が左右にぶれる（横にはみ出す）のを止めた（ボタンの折り返し・横方向のはみ出しを隠す・日付欄の幅）。 */
+   v1.2.3：iPhoneで画面が左右にぶれる（横にはみ出す）のを止めた（ボタンの折り返し・横方向のはみ出しを隠す・日付欄の幅）。
+   v1.2.4：ボタンを続けて押しても画面が拡大しないように（touch-action:manipulation）。 */
 :root{
   --ink:#1E1B1A; --sub:#6b6461; --line:#d9d3cf; --bg:#FAF8F5; --accent:#7A1E2C;
 }
 *{box-sizing:border-box}
 html,body{overflow-x:hidden;max-width:100%}
 body{touch-action:pan-y;-webkit-text-size-adjust:100%}
+button,input,summary{touch-action:manipulation}
 html,body{margin:0;background:var(--bg);color:var(--ink);
   font-family:"Hiragino Sans","Yu Gothic UI","Yu Gothic","Meiryo",sans-serif}
 .screen{max-width:560px;margin:0 auto;padding:32px 24px 48px}
