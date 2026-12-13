@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500&display=swap" rel="stylesheet">
 <style>
-/* 【山水】弁当の巻き紙（172×297mm）の「消費期限：」の横に日付だけを刷る画面 v1.3.1
+/* 【山水】弁当の巻き紙（172×297mm）の「消費期限：」の横に日付だけを刷る画面 v1.4.0
    位置は写真から測った値（巻き紙の左から95mm・上から259mm）。試し刷りで合わせ、合わせた値はこの端末に残る。
    v1.1.0：スマホ（iPhone）は用紙がA4しか選べないので、A4の紙の上で巻き紙が来る場所（真ん中寄せ＝左から19mm）に刷る形を足し、はじめはA4にした。
    v1.2.0：iPhone→MFC-J6580CDW（トレイ1・A4）で巻き紙に1枚刷った結果、日付が左右+16.6mm・上下−19mmずれたので、A4のはじめの位置を左78.5mm・上278mmに。文字は10.5pt。位置は用紙ごとに別に残す。
@@ -23,7 +23,8 @@
    v1.2.3：iPhoneで画面が左右にぶれる（横にはみ出す）のを止めた（ボタンの折り返し・横方向のはみ出しを隠す・日付欄の幅）。
    v1.2.4：ボタンを続けて押しても画面が拡大しないように（touch-action:manipulation）。
    v1.3.0：名前を「巻紙 期限印刷」に。ホーム画面のアイコンを足した（画面を開いたときに線で描いて付ける。ホーム画面から開いてもSafariのまま開き、印刷が使えるようにする）。試し刷りのボタンは外した（北村さん）。
-   v1.3.1：スマホ1画面に収める（縦にスクロールしない）・左右に動かない（画面全体を固定し、中だけ動く形）。用紙サイズの切り替えは外し、A4だけに（みんなのスマホから刷るため）。 */
+   v1.3.1：スマホ1画面に収める（縦にスクロールしない）・左右に動かない（画面全体を固定し、中だけ動く形）。用紙サイズの切り替えは外し、A4だけに（みんなのスマホから刷るため）。
+   v1.4.0：画面の枚数を外し、いつも1枚だけ送る。枚数はiPhoneの印刷画面の「部数」で増やす（画面で2枚以上にすると、プリンターが紙の長さの違いで止まるため。部数なら止まらないことを12/13に確かめた）。 */
 :root{
   --ink:#1E1B1A; --sub:#6b6461; --line:#d9d3cf; --bg:#FAF8F5; --accent:#7A1E2C;
 }
@@ -66,6 +67,8 @@ summary{font-size:14px;color:var(--sub);cursor:pointer}
 .reset{font:inherit;font-size:13px;color:var(--sub);background:none;border:0;text-decoration:underline;
   cursor:pointer;margin-top:8px;padding:0}
 .note{font-size:13px;color:var(--sub);line-height:1.8;margin:16px 0 0;padding:0 0 0 16px}
+.hint{font-size:14px;color:var(--sub);margin:8px 0 0}
+.hint b{color:var(--ink)}
 .err{color:var(--accent);font-size:14px;min-height:20px;margin:8px 0 0}
 
 /* ===== 印刷 ===== */
@@ -103,24 +106,9 @@ summary{font-size:14px;color:var(--sub);cursor:pointer}
     </div>
   </div>
 
-  <div class="row">
-    <p class="label">枚数</p>
-    <div class="stepper">
-      <button type="button" id="minus" aria-label="1枚へらす">−</button>
-      <input type="number" id="n" min="1" max="300" value="1" inputmode="numeric">
-      <button type="button" id="plus" aria-label="1枚ふやす">＋</button>
-      <span class="unit">枚</span>
-    </div>
-    <div class="quick">
-      <button type="button" data-n="10">10</button>
-      <button type="button" data-n="20">20</button>
-      <button type="button" data-n="30">30</button>
-      <button type="button" data-n="50">50</button>
-    </div>
-  </div>
-
   <p class="err" id="err"></p>
   <button type="button" class="print" id="go">印刷</button>
+  <p class="hint">枚数は、印刷の画面の「<b>部数</b>」で増やします。</p>
 
   <details>
     <summary>位置を合わせる（ずれたとき）</summary>
@@ -135,7 +123,7 @@ summary{font-size:14px;color:var(--sub);cursor:pointer}
     <button type="button" class="reset" id="reset">はじめの位置に戻す</button>
     <ol class="note">
       <li>トレイ1に、刷る面を下にして入れ、幅のガイドを紙に合わせます（紙が真ん中に寄ります）。</li>
-      <li>iPhoneの印刷の画面では「用紙サイズ」A4・「両面」オフ・「カラーでプリント」オフにします。</li>
+      <li>iPhoneの印刷の画面では「用紙サイズ」A4・「両面」オフ・「カラーでプリント」オフにし、枚数は「部数」で増やします。</li>
       <li>位置は0.5mmずつ動きます。合わせた位置はこの端末（スマホ・PCそれぞれ）に残ります。</li>
     </ol>
   </details>
@@ -154,7 +142,7 @@ summary{font-size:14px;color:var(--sub);cursor:pointer}
   var KEY = 'sansui_kigen_pos_v2_';   // 用紙ごとに別に残す
   var pos;
   var $ = function(id){return document.getElementById(id)};
-  var dEl=$('d'), nEl=$('n'), err=$('err');
+  var dEl=$('d'), err=$('err');
 
   function def(){ var d=DEFS[paper]; return {x:d.x, y:d.y, f:d.f}; }
   function load(){
@@ -181,11 +169,6 @@ summary{font-size:14px;color:var(--sub);cursor:pointer}
     $('yv').textContent = '上から '+pos.y.toFixed(1)+'mm';
     $('fv').textContent = pos.f.toFixed(1)+'pt';
   }
-  function count(){
-    var n=parseInt(nEl.value,10);
-    if(!isFinite(n)||n<1) n=1; if(n>300) n=300;
-    nEl.value=n; return n;
-  }
 
   function setPaper(p){
     paper=p;
@@ -205,12 +188,6 @@ summary{font-size:14px;color:var(--sub);cursor:pointer}
   document.querySelectorAll('[data-add]').forEach(function(b){
     b.addEventListener('click',function(){ dEl.value=ymd(+b.dataset.add); refresh(); });
   });
-  document.querySelectorAll('[data-n]').forEach(function(b){
-    b.addEventListener('click',function(){ nEl.value=b.dataset.n; count(); });
-  });
-  $('minus').addEventListener('click',function(){ nEl.value=count()-1; count(); });
-  $('plus').addEventListener('click',function(){ nEl.value=count()+1; count(); });
-  nEl.addEventListener('change',count);
 
   document.querySelectorAll('[data-k]').forEach(function(b){
     b.addEventListener('click',function(){
@@ -247,7 +224,7 @@ summary{font-size:14px;color:var(--sub);cursor:pointer}
     var go=function(){ window.print(); };
     if(document.fonts && document.fonts.ready){ document.fonts.ready.then(go,go); } else { go(); }
   }
-  $('go').addEventListener('click',function(){ doPrint(count(),false); });
+  $('go').addEventListener('click',function(){ doPrint(1,false); });   // いつも1枚。枚数は印刷画面の「部数」で
 })();
 </script>
 <script>
