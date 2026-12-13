@@ -8,8 +8,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500&display=swap" rel="stylesheet">
 <style>
-/* 【山水】弁当の巻き紙（172×297mm）の「消費期限：」の横に日付だけを刷る画面 v1.0.0
-   位置は写真から測った値（左95mm・上259mm）。試し刷りで合わせ、合わせた値はこの端末に残る。 */
+/* 【山水】弁当の巻き紙（172×297mm）の「消費期限：」の横に日付だけを刷る画面 v1.1.0
+   位置は写真から測った値（巻き紙の左から95mm・上から259mm）。試し刷りで合わせ、合わせた値はこの端末に残る。
+   v1.1.0：スマホ（iPhone）は用紙がA4しか選べないので、A4の紙の上で巻き紙が来る場所（真ん中寄せ＝左から19mm）に刷る形を足し、はじめはA4にした。 */
 :root{
   --ink:#1E1B1A; --sub:#6b6461; --line:#d9d3cf; --bg:#FAF8F5; --accent:#7A1E2C;
 }
@@ -33,6 +34,7 @@ input[type=date]{font:inherit;font-size:24px;padding:8px 16px;border:1px solid v
 .quick{display:flex;gap:8px;margin-top:8px}
 .quick button{font:inherit;font-size:14px;padding:8px 16px;border:1px solid var(--line);border-radius:8px;
   background:#fff;color:var(--sub);cursor:pointer}
+.quick button.on{border-color:var(--ink);color:var(--ink);font-weight:600}
 .print{font:inherit;font-size:20px;font-weight:600;width:100%;height:64px;border:0;border-radius:8px;
   background:var(--ink);color:#fff;cursor:pointer;margin-top:8px}
 .test{font:inherit;font-size:15px;width:100%;height:48px;border:1px solid var(--line);border-radius:8px;
@@ -50,18 +52,18 @@ summary{font-size:14px;color:var(--sub);cursor:pointer}
 
 /* ===== 印刷 ===== */
 #sheets{display:none}
-@page{size:172mm 297mm;margin:0}
 @media print{
   html,body{background:#fff}
   .screen{display:none}
   #sheets{display:block}
-  .sheet{position:relative;width:172mm;height:297mm;overflow:hidden;page-break-after:always;break-after:page}
+  html,body{margin:0;padding:0}
+  .sheet{position:relative;width:var(--pw);height:var(--ph);overflow:hidden;page-break-after:always;break-after:page}
   .sheet:last-child{page-break-after:auto;break-after:auto}
   .date{position:absolute;white-space:nowrap;transform:translateY(-50%);
     font-family:"Shippori Mincho","Yu Mincho","YuMincho","Hiragino Mincho ProN",serif;font-weight:500;
     font-size:12pt;line-height:1;color:#000;letter-spacing:.02em}
   /* 試し刷り用：紙のふちと、日付を置く位置の十字 */
-  .frame{position:absolute;inset:0;border:.2mm solid #999}
+  .frame{position:absolute;top:0;bottom:0;border:.2mm solid #999}
   .cross-h{position:absolute;height:0;border-top:.2mm solid #c00;width:20mm}
   .cross-v{position:absolute;width:0;border-left:.2mm solid #c00;height:20mm}
   .test-cap{position:absolute;left:8mm;top:8mm;font-size:9pt;color:#555;font-family:sans-serif;line-height:1.6}
@@ -80,6 +82,14 @@ summary{font-size:14px;color:var(--sub);cursor:pointer}
       <button type="button" data-add="0">今日</button>
       <button type="button" data-add="1">明日</button>
       <button type="button" data-add="2">あさって</button>
+    </div>
+  </div>
+
+  <div class="row">
+    <p class="label">用紙サイズ（印刷の画面で選ぶものと同じにする）</p>
+    <div class="quick" id="paper">
+      <button type="button" data-p="a4">A4（スマホから）</button>
+      <button type="button" data-p="maki">172×297mm（PCで登録したとき）</button>
     </div>
   </div>
 
@@ -115,9 +125,10 @@ summary{font-size:14px;color:var(--sub);cursor:pointer}
     </div>
     <button type="button" class="reset" id="reset">はじめの位置に戻す</button>
     <ol class="note">
-      <li>トレイ1に、刷る面を下にして入れます。</li>
-      <li>印刷の画面で「用紙サイズ」を巻き紙（172×297mm）、「余白」をなし、「倍率」を100%（既定）、「ヘッダーとフッター」をオフにします。</li>
-      <li>位置は0.5mmずつ動きます。合わせた位置はこのパソコンに残ります。</li>
+      <li>トレイ1に、刷る面を下にして入れ、幅のガイドを紙に合わせます（紙が真ん中に寄ります）。</li>
+      <li>iPhoneの印刷の画面では「用紙サイズ」A4・「両面」オフ・「カラーでプリント」オフにします。</li>
+      <li>PCで172×297mmを登録したときは、その用紙を選び「余白」なし・「ヘッダーとフッター」オフにします。</li>
+      <li>位置は0.5mmずつ動きます。合わせた位置はこの端末（スマホ・PCそれぞれ）に残ります。</li>
     </ol>
   </details>
 </div>
@@ -126,7 +137,11 @@ summary{font-size:14px;color:var(--sub);cursor:pointer}
 
 <script>
 (function(){
-  var DEF = {x:95, y:259, f:12};          // 左から95mm・上から259mm（日付の高さの真ん中）・12pt
+  var DEF = {x:95, y:259, f:12};          // 巻き紙の左から95mm・上から259mm（日付の高さの真ん中）・12pt
+  var PAPER = {a4:{w:210,h:297,off:19}, maki:{w:172,h:297,off:0}};   // A4は巻き紙（172mm）が真ん中に来るので左に19mmの余り
+  var PKEY = 'sansui_kigen_paper_v1';
+  var paper = (function(){ try{ var v=localStorage.getItem(PKEY); if(v==='a4'||v==='maki') return v; }catch(e){} return 'a4'; })();
+  var pageStyle = document.createElement('style'); document.head.appendChild(pageStyle);
   var KEY = 'sansui_kigen_pos_v1';
   var pos = load();
   var $ = function(id){return document.getElementById(id)};
@@ -162,6 +177,16 @@ summary{font-size:14px;color:var(--sub);cursor:pointer}
     nEl.value=n; return n;
   }
 
+  function setPaper(p){
+    paper=p; try{ localStorage.setItem(PKEY,p); }catch(e){}
+    var P=PAPER[p];
+    // 1枚が2ページに分かれないよう、中身の高さは紙より12mm短くする（iPhoneは紙のふちに余白を取るため。日付は259mmなので入る）
+    pageStyle.textContent='@page{size:'+P.w+'mm '+P.h+'mm;margin:0}@media print{:root{--pw:'+P.w+'mm;--ph:'+(P.h-12)+'mm}}';
+    document.querySelectorAll('[data-p]').forEach(function(b){ b.classList.toggle('on', b.dataset.p===p); });
+  }
+  document.querySelectorAll('[data-p]').forEach(function(b){ b.addEventListener('click',function(){ setPaper(b.dataset.p); }); });
+  setPaper(paper);
+
   dEl.value = ymd(1);   // はじめは明日（前日準備で刷る想定）
   refresh();
 
@@ -187,18 +212,18 @@ summary{font-size:14px;color:var(--sub);cursor:pointer}
 
   function build(n, test){
     var box=$('sheets'); box.innerHTML='';
-    var txt=fmt(dEl.value);
+    var txt=fmt(dEl.value), off=PAPER[paper].off;
     for(var i=0;i<n;i++){
       var s=document.createElement('div'); s.className='sheet';
       var d=document.createElement('div'); d.className='date'; d.textContent=txt;
-      d.style.left=pos.x+'mm'; d.style.top=pos.y+'mm'; d.style.fontSize=pos.f+'pt';
+      d.style.left=(off+pos.x)+'mm'; d.style.top=pos.y+'mm'; d.style.fontSize=pos.f+'pt';
       s.appendChild(d);
       if(test){
         s.insertAdjacentHTML('beforeend',
-          '<div class="frame"></div>'+
-          '<div class="cross-h" style="left:'+(pos.x-10)+'mm;top:'+pos.y+'mm"></div>'+
-          '<div class="cross-v" style="left:'+pos.x+'mm;top:'+(pos.y-10)+'mm"></div>'+
-          '<div class="test-cap">試し刷り　左から '+pos.x+'mm・上から '+pos.y+'mm<br>'+
+          '<div class="frame" style="left:'+off+'mm;width:172mm"></div>'+
+          '<div class="cross-h" style="left:'+(off+pos.x-10)+'mm;top:'+pos.y+'mm"></div>'+
+          '<div class="cross-v" style="left:'+(off+pos.x)+'mm;top:'+(pos.y-10)+'mm"></div>'+
+          '<div class="test-cap" style="left:'+(off+8)+'mm">試し刷り　巻き紙の左から '+pos.x+'mm・上から '+pos.y+'mm<br>灰色の枠＝巻き紙の大きさ。'+
           '十字の真ん中＝日付の左はし・高さの真ん中。巻き紙を重ねて「消費期限：」の横に来るか見る</div>');
       }
       box.appendChild(s);
