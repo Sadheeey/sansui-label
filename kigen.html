@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500&display=swap" rel="stylesheet">
 <style>
-/* 【山水】弁当の巻き紙（172×297mm）の「消費期限：」の横に日付だけを刷る画面 v1.3.0
+/* 【山水】弁当の巻き紙（172×297mm）の「消費期限：」の横に日付だけを刷る画面 v1.3.1
    位置は写真から測った値（巻き紙の左から95mm・上から259mm）。試し刷りで合わせ、合わせた値はこの端末に残る。
    v1.1.0：スマホ（iPhone）は用紙がA4しか選べないので、A4の紙の上で巻き紙が来る場所（真ん中寄せ＝左から19mm）に刷る形を足し、はじめはA4にした。
    v1.2.0：iPhone→MFC-J6580CDW（トレイ1・A4）で巻き紙に1枚刷った結果、日付が左右+16.6mm・上下−19mmずれたので、A4のはじめの位置を左78.5mm・上278mmに。文字は10.5pt。位置は用紙ごとに別に残す。
@@ -22,23 +22,25 @@
    v1.2.2：北村さんがiPhoneで合わせて決めた値（左81.5mm・上277mm・8pt）をA4のはじめの値にした（12/13）。
    v1.2.3：iPhoneで画面が左右にぶれる（横にはみ出す）のを止めた（ボタンの折り返し・横方向のはみ出しを隠す・日付欄の幅）。
    v1.2.4：ボタンを続けて押しても画面が拡大しないように（touch-action:manipulation）。
-   v1.3.0：名前を「巻紙 期限印刷」に。ホーム画面のアイコンを足した（画面を開いたときに線で描いて付ける。ホーム画面から開いてもSafariのまま開き、印刷が使えるようにする）。試し刷りのボタンは外した（北村さん）。 */
+   v1.3.0：名前を「巻紙 期限印刷」に。ホーム画面のアイコンを足した（画面を開いたときに線で描いて付ける。ホーム画面から開いてもSafariのまま開き、印刷が使えるようにする）。試し刷りのボタンは外した（北村さん）。
+   v1.3.1：スマホ1画面に収める（縦にスクロールしない）・左右に動かない（画面全体を固定し、中だけ動く形）。用紙サイズの切り替えは外し、A4だけに（みんなのスマホから刷るため）。 */
 :root{
   --ink:#1E1B1A; --sub:#6b6461; --line:#d9d3cf; --bg:#FAF8F5; --accent:#7A1E2C;
 }
 *{box-sizing:border-box}
-html,body{overflow-x:hidden;max-width:100%}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;max-width:100%}
 body{touch-action:pan-y;-webkit-text-size-adjust:100%}
 button,input,summary{touch-action:manipulation}
 html,body{margin:0;background:var(--bg);color:var(--ink);
   font-family:"Hiragino Sans","Yu Gothic UI","Yu Gothic","Meiryo",sans-serif}
-.screen{max-width:560px;margin:0 auto;padding:32px 24px 48px}
-h1{font-size:20px;font-weight:600;margin:0 0 24px}
-.row{margin:0 0 24px}
+.screen{max-width:560px;margin:0 auto;padding:16px 20px calc(16px + env(safe-area-inset-bottom));height:100%;
+  overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+h1{font-size:18px;font-weight:600;margin:0 0 16px}
+.row{margin:0 0 16px}
 .label{font-size:14px;color:var(--sub);margin:0 0 8px}
 input[type=date]{font:inherit;font-size:24px;padding:8px 16px;border:1px solid var(--line);
   border-radius:8px;background:#fff;color:var(--ink);width:100%;max-width:100%;min-width:0;display:block;
-  -webkit-appearance:none;appearance:none;min-height:56px}
+  -webkit-appearance:none;appearance:none;min-height:52px}
 .preview{font-size:15px;margin:8px 0 0;color:var(--sub)}
 .preview b{color:var(--ink);font-family:"Shippori Mincho","Yu Mincho","YuMincho",serif;font-weight:500;font-size:20px}
 .stepper{display:flex;align-items:center;gap:8px}
@@ -55,7 +57,7 @@ input[type=date]{font:inherit;font-size:24px;padding:8px 16px;border:1px solid v
   background:var(--ink);color:#fff;cursor:pointer;margin-top:8px}
 .test{font:inherit;font-size:15px;width:100%;height:48px;border:1px solid var(--line);border-radius:8px;
   background:#fff;color:var(--ink);cursor:pointer;margin-top:8px}
-details{margin-top:32px;border-top:1px solid var(--line);padding-top:16px}
+details{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
 summary{font-size:14px;color:var(--sub);cursor:pointer}
 .adj{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;align-items:center;margin-top:16px}
 .adj .v{display:flex;align-items:center;gap:8px}
@@ -69,7 +71,7 @@ summary{font-size:14px;color:var(--sub);cursor:pointer}
 /* ===== 印刷 ===== */
 #sheets{display:none}
 @media print{
-  html,body{background:#fff}
+  html,body{background:#fff;height:auto;overflow:visible}
   .screen{display:none}
   #sheets{display:block}
   html,body{margin:0;padding:0}
@@ -98,14 +100,6 @@ summary{font-size:14px;color:var(--sub);cursor:pointer}
       <button type="button" data-add="0">今日</button>
       <button type="button" data-add="1">明日</button>
       <button type="button" data-add="2">あさって</button>
-    </div>
-  </div>
-
-  <div class="row">
-    <p class="label">用紙サイズ（印刷の画面で選ぶものと同じにする）</p>
-    <div class="quick" id="paper">
-      <button type="button" data-p="a4">A4（スマホから）</button>
-      <button type="button" data-p="maki">172×297mm（PCで登録したとき）</button>
     </div>
   </div>
 
@@ -142,7 +136,6 @@ summary{font-size:14px;color:var(--sub);cursor:pointer}
     <ol class="note">
       <li>トレイ1に、刷る面を下にして入れ、幅のガイドを紙に合わせます（紙が真ん中に寄ります）。</li>
       <li>iPhoneの印刷の画面では「用紙サイズ」A4・「両面」オフ・「カラーでプリント」オフにします。</li>
-      <li>PCで172×297mmを登録したときは、その用紙を選び「余白」なし・「ヘッダーとフッター」オフにします。</li>
       <li>位置は0.5mmずつ動きます。合わせた位置はこの端末（スマホ・PCそれぞれ）に残ります。</li>
     </ol>
   </details>
@@ -156,7 +149,7 @@ summary{font-size:14px;color:var(--sub);cursor:pointer}
   var DEFS = {a4:{x:81.5, y:277, f:8}, maki:{x:95, y:259, f:10.5}};
   var PAPER = {a4:{w:210,h:297,off:19}, maki:{w:172,h:297,off:0}};   // A4は巻き紙（172mm）が真ん中に来るので左に19mmの余り
   var PKEY = 'sansui_kigen_paper_v1';
-  var paper = (function(){ try{ var v=localStorage.getItem(PKEY); if(v==='a4'||v==='maki') return v; }catch(e){} return 'a4'; })();
+  var paper = 'a4';   // v1.3.1：スマホから刷るのでA4だけ（172×297mm の値は残してある）
   var pageStyle = document.createElement('style'); document.head.appendChild(pageStyle);
   var KEY = 'sansui_kigen_pos_v2_';   // 用紙ごとに別に残す
   var pos;
@@ -195,7 +188,7 @@ summary{font-size:14px;color:var(--sub);cursor:pointer}
   }
 
   function setPaper(p){
-    paper=p; try{ localStorage.setItem(PKEY,p); }catch(e){}
+    paper=p;
     var P=PAPER[p];
     // 1枚が2ページに分かれないよう、中身の高さは紙より12mm短くする（iPhoneは紙のふちに余白を取るため。日付は上から278mmまでなので入る）
     pageStyle.textContent='@page{size:'+P.w+'mm '+P.h+'mm;margin:0}@media print{:root{--pw:'+P.w+'mm;--ph:'+(P.h-12)+'mm}}';
