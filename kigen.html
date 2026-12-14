@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500&display=swap" rel="stylesheet">
 <style>
-/* 【山水】弁当の巻き紙（172×297mm）の「消費期限：」の横に日付だけを刷る画面 v1.4.0
+/* 【山水】弁当の巻き紙（172×297mm）の「消費期限：」の横に日付だけを刷る画面 v1.4.1
    位置は写真から測った値（巻き紙の左から95mm・上から259mm）。試し刷りで合わせ、合わせた値はこの端末に残る。
    v1.1.0：スマホ（iPhone）は用紙がA4しか選べないので、A4の紙の上で巻き紙が来る場所（真ん中寄せ＝左から19mm）に刷る形を足し、はじめはA4にした。
    v1.2.0：iPhone→MFC-J6580CDW（トレイ1・A4）で巻き紙に1枚刷った結果、日付が左右+16.6mm・上下−19mmずれたので、A4のはじめの位置を左78.5mm・上278mmに。文字は10.5pt。位置は用紙ごとに別に残す。
@@ -24,7 +24,8 @@
    v1.2.4：ボタンを続けて押しても画面が拡大しないように（touch-action:manipulation）。
    v1.3.0：名前を「巻紙 期限印刷」に。ホーム画面のアイコンを足した（画面を開いたときに線で描いて付ける。ホーム画面から開いてもSafariのまま開き、印刷が使えるようにする）。試し刷りのボタンは外した（北村さん）。
    v1.3.1：スマホ1画面に収める（縦にスクロールしない）・左右に動かない（画面全体を固定し、中だけ動く形）。用紙サイズの切り替えは外し、A4だけに（みんなのスマホから刷るため）。
-   v1.4.0：画面の枚数を外し、いつも1枚だけ送る。枚数はiPhoneの印刷画面の「部数」で増やす（画面で2枚以上にすると、プリンターが紙の長さの違いで止まるため。部数なら止まらないことを12/13に確かめた）。 */
+   v1.4.0：画面の枚数を外し、いつも1枚だけ送る。枚数はiPhoneの印刷画面の「部数」で増やす（画面で2枚以上にすると、プリンターが紙の長さの違いで止まるため。部数なら止まらないことを12/13に確かめた）。
+   v1.4.1：12/15「ボタンを押しても印刷の画面が開かない」。ホーム画面のアイコンから開くと、iPhoneがWebアプリとして開き、印刷が使えないと考えられる【推定】。①印刷はボタンを押したその場で呼ぶ（待たない）②Webアプリとして開いているときは、Safariで開き直すボタンを出す。 */
 :root{
   --ink:#1E1B1A; --sub:#6b6461; --line:#d9d3cf; --bg:#FAF8F5; --accent:#7A1E2C;
 }
@@ -67,6 +68,9 @@ summary{font-size:14px;color:var(--sub);cursor:pointer}
 .reset{font:inherit;font-size:13px;color:var(--sub);background:none;border:0;text-decoration:underline;
   cursor:pointer;margin-top:8px;padding:0}
 .note{font-size:13px;color:var(--sub);line-height:1.8;margin:16px 0 0;padding:0 0 0 16px}
+.app-note{border:1px solid var(--accent);border-radius:8px;padding:12px 16px;margin:0 0 8px;color:var(--accent);font-size:14px;line-height:1.6}
+.app-note p{margin:0 0 8px}
+.app-open{display:block;text-align:center;padding:12px;border-radius:8px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}
 .hint{font-size:14px;color:var(--sub);margin:8px 0 0}
 .hint b{color:var(--ink)}
 .err{color:var(--accent);font-size:14px;min-height:20px;margin:8px 0 0}
@@ -106,6 +110,10 @@ summary{font-size:14px;color:var(--sub);cursor:pointer}
     </div>
   </div>
 
+  <div class="app-note" id="appnote" hidden>
+    <p>ホーム画面のアイコンから開くと、印刷の画面が出ません。Safariで開いてください。</p>
+    <a class="app-open" id="opensafari" href="x-safari-https://sadheeey.github.io/sansui-label/kigen.html">Safariで開く</a>
+  </div>
   <p class="err" id="err"></p>
   <button type="button" class="print" id="go">印刷</button>
   <p class="hint">枚数は、印刷の画面の「<b>部数</b>」で増やします。</p>
@@ -221,9 +229,14 @@ summary{font-size:14px;color:var(--sub);cursor:pointer}
     if(!dEl.value){ err.textContent='消費期限の日付を選んでください'; return; }
     err.textContent='';
     build(n,test);
-    var go=function(){ window.print(); };
-    if(document.fonts && document.fonts.ready){ document.fonts.ready.then(go,go); } else { go(); }
+    // ボタンを押したその場で呼ぶ（待つとiPhoneが印刷を止めることがあるため）。書体は開いたときに読み込み済み
+    try{ window.print(); }catch(e){ err.textContent='印刷の画面を開けませんでした。Safariで開いてください。'; }
   }
+  // ホーム画面のアイコンからWebアプリとして開いているときは、Safariで開き直す案内を出す
+  try{
+    var standalone = window.navigator.standalone===true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    if(standalone){ $('appnote').hidden=false; }
+  }catch(e){}
   $('go').addEventListener('click',function(){ doPrint(1,false); });   // いつも1枚。枚数は印刷画面の「部数」で
 })();
 </script>
