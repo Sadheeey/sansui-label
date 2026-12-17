@@ -12,7 +12,7 @@
 <link rel="manifest" href="zaiko.webmanifest">
 <link rel="apple-touch-icon" href="zaiko-180.png">
 <link rel="icon" type="image/png" href="zaiko-192.png">
-<meta name="zk-page" content="在庫 1.9.0">
+<meta name="zk-page" content="在庫 1.10.0">
 <title>在庫チェック</title>
 <!-- 【山水】在庫カウンター（#25：商品在庫・仕込み在庫・ベーコンの塩漬け中）。受付（ラベル発行の Apps Script）の zk_data / zk_add を呼ぶ -->
 <style>
@@ -30,20 +30,20 @@ nav::-webkit-scrollbar{display:none}
 nav button{flex:none;border:1px solid var(--line);background:#fff;border-radius:22px;padding:0 16px;min-height:44px;font-size:14px;color:var(--sub)}
 nav button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px 16px 32px}
-h2{font-size:13px;color:var(--sub);margin:16px 0 8px;padding-left:16px;font-weight:normal}
+h2{font-size:14px;color:var(--sub);margin:16px 0 8px;padding-left:16px;font-weight:normal}
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 12px;margin-bottom:6px}
-.card b{font-size:16px;font-weight:600;display:inline-block;padding-top:6px}
-.card .bk{display:block;font-size:12.5px;color:var(--sub)}
+.card b{font-size:20px;font-weight:600;display:inline-block;padding-top:6px}
+.card .bk{display:block;font-size:14px;color:var(--sub)}
 .card .tot{font-size:14px;margin-left:8px;color:var(--ink)}
 .rw{display:flex;align-items:center;gap:6px;padding:4px 0;border-top:1px solid var(--line)}
 .rw:first-of-type{border-top:none}
 .sp{flex:1;font-size:17px;font-weight:500}
-.sp .lots{display:block;font-size:12px;font-weight:normal;color:var(--sub);margin-top:4px}
-.sp small{font-size:12px;font-weight:normal;color:var(--sub)}
+.sp .lots{display:block;font-size:14px;font-weight:normal;color:var(--sub);margin-top:4px}
+.sp small{font-size:14px;font-weight:normal;color:var(--sub)}
 .rw button{min-width:44px;padding:0 8px;height:44px;border-radius:8px;border:1px solid var(--line);background:#faf8f5;font-size:24px;line-height:1;color:var(--ink)}
 .n{min-width:56px;text-align:center;font-size:22px;font-weight:600;border:none;background:none;padding:0;color:var(--ink)}
 .n.pend{color:var(--main)}
-.n small{display:block;font-size:12.5px;font-weight:normal;color:var(--sub)}
+.n small{display:block;font-size:14px;font-weight:normal;color:var(--sub)}
 .msg{padding:8px 16px;border-radius:8px;margin:8px 0;font-size:14px;line-height:1.6;white-space:pre-line}
 .msg.ng{background:#fdecea;color:var(--ng)}
 .msg.ok{background:#e8f5ec;color:var(--ok)}
@@ -62,11 +62,11 @@ h2{font-size:13px;color:var(--sub);margin:16px 0 8px;padding-left:16px;font-weig
 .dot.ok{background:var(--ok)}.dot.warn{background:#b7791f}.dot.ng{background:var(--ng)}.dot.early{background:#fff;border:1px solid var(--sub)}
 .lr{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
 .lr .t{flex:1;font-size:17px;font-weight:600}
-.lr .t small{display:block;font-size:12px;font-weight:normal;color:var(--sub)}
+.lr .t small{display:block;font-size:14px;font-weight:normal;color:var(--sub)}
 .lr button{min-width:56px;height:56px;border-radius:8px;border:1px solid var(--line);background:#faf8f5;font-size:24px;color:var(--ink)}
 .lr b{min-width:48px;text-align:center;font-size:22px}
 .lr b.ch{color:var(--main)}
-.card .pd{display:block;font-size:12px;color:var(--sub);padding-top:4px}
+.card .pd{display:block;font-size:14px;color:var(--sub);padding-top:4px}
 /* 電卓（数字を押すとすぐ出る・端末のキーボードは使わない 12/10） */
 #cv{height:64px;font-size:32px;font-weight:600;padding:0 16px;border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:flex-end;gap:8px}
 #cv.fresh span{color:var(--sub)}
@@ -80,26 +80,32 @@ header #who{flex:none;border:1px solid var(--line);background:#fff;border-radius
 .pick button{min-height:64px;border-radius:8px;border:1px solid var(--line);background:#faf8f5;font-size:20px;font-weight:600;color:var(--ink)}
 .pick button.on{border-color:var(--ink);background:#fff}
 .pick button.all{grid-column:1 / -1;font-size:16px;font-weight:normal}
-.card .ln{display:block;font-size:12.5px;color:var(--sub);padding-bottom:2px}
+.card .ln{display:block;font-size:14px;color:var(--sub);padding-bottom:2px}
 .card .ln .lw{font-style:normal;color:var(--main);font-weight:600}
 .card .ln .sn{color:var(--ok)}
-.rw button.chk{flex:1;font-size:16px;font-weight:600;color:var(--sub);background:#fff}
+.rw button.chk{flex:1;font-size:20px;font-weight:600;color:var(--sub);background:#fff}
 .rw button.chk.on{background:var(--main);border-color:var(--main);color:#fff}
 .rw button.chk.ok{background:#e8f5ec;border-color:var(--ok);color:var(--ok)}
 .rw button.chk.pend{opacity:.7}
 /* 在庫 1.6.0：今日見る品・弁当予定の見込み（12/16 北村さん） */
-.today{font-size:12px;color:var(--sub);padding:8px 0 0}
+.today{font-size:14px;color:var(--sub);padding:8px 0 0}
 .more{margin:16px 0;border:1px dashed var(--line);background:none;border-radius:8px;padding:8px;width:100%;min-height:48px;font-size:14px;color:var(--sub)}
-.card .fq{display:block;font-size:12.5px;color:var(--sub)}
-.card .pl{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink);padding:4px 0}
+.card .fq{display:block;font-size:14px;color:var(--sub)}
+.card .pl{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);padding:4px 0}
 .card .pl span{flex:1}
+.card .pl small{font-size:14px}
 .card .pl button{flex:none;min-height:44px;border-radius:8px;border:1px solid var(--main);background:#fff;color:var(--main);font-size:14px;font-weight:600;padding:0 16px}
 button.gseen{display:block;width:100%;margin:4px 0 16px;min-height:48px;border-radius:8px;border:1px solid var(--ok);background:var(--ok);color:#fff;font-size:15px;font-weight:600}
 #undo{position:fixed;left:16px;right:16px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:6;display:none;align-items:center;gap:12px;justify-content:space-between}
 #undo button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:15px;font-weight:600;padding:0 16px}
 .rw button.seen{flex:none;margin-left:4px;border:1px solid var(--ok);background:#fff;color:var(--ok);font-size:15px;font-weight:600;padding:0 12px}
-.rw .seenok{flex:none;margin-left:4px;min-width:44px;font-size:12.5px;color:var(--ok);text-align:center;line-height:1.2}
-#ptr{height:0;overflow:hidden;text-align:center;font-size:12px;color:var(--sub);line-height:40px;transition:height .2s}
+.rw .seenok{flex:none;margin-left:4px;min-width:44px;font-size:14px;color:var(--ok);text-align:center;line-height:1.2}
+.card .ask{font-size:22px;font-weight:700;line-height:1.35;padding:2px 0 6px;color:var(--ink)}
+.card .lowx{display:block;font-size:16px;font-weight:700;color:var(--main);padding:2px 0}
+.card .sv{font-size:15px;font-weight:600;color:var(--ok);padding:2px 0 4px}
+.card .sv.wait{color:var(--sub);font-weight:normal}
+.gnote{font-size:14px;color:var(--sub);margin:-12px 0 16px;text-align:center}
+#ptr{height:0;overflow:hidden;text-align:center;font-size:14px;color:var(--sub);line-height:40px;transition:height .2s}
 </style>
 </head>
 <body>
@@ -111,8 +117,9 @@ button.gseen{display:block;width:100%;margin:4px 0 16px;min-height:48px;border-r
 <div id="sheet"><div class="in" id="sheetIn"></div></div>
 <script>
 var EXEC = 'https://script.google.com/macros/s/AKfycbxVxiq_zZ6LFz_cWhz-RmKAFZ2ccub7rMukNTPgRcwmVwTB3gzC7A7fm0Pg1Ume7xG0/exec'; // リポジトリには書かない。公開するときに受付のURLへ置き換える
-var PAGE = '在庫 1.9.0';   // 画面の版（上の meta zk-page と同じにする）。新しい版が公開されたら、戻ったときに入れ替える
-var GSEEN = null;   // 1.8.0：「このまとまりは全部見た」を送る前（数秒は取り消せる）
+var PAGE = '在庫 1.10.0';   // 画面の版（上の meta zk-page と同じにする）。新しい版が公開されたら、戻ったときに入れ替える
+var GSEEN = null, SAVED = {}, SEENP = {};   // 1.10.0：SAVED＝送れた品（「✓ 保存しました」）・SEENP＝「見た」を送っているところ
+   // 1.8.0：「このまとまりは全部見た」を送る前（数秒は取り消せる）
 var D = null, SEEN = {}, OTHER = false, filter = '', PEND = {}, TIMER = {}, BUSY = {}, PTO = {}, SENT = {}, NEEDLOAD = false, CALC = null, FORCE = {}, CONFL = [];
 // PEND：まだ送っていない差／PTO：電卓で入れた、まだ送っていない「今の数」／SENT：送って返事を待っている分（1行に1つずつ順に送る・12/10）
 // BUSY：ベーコンの期限ごとの直しを送っているところ
@@ -206,11 +213,12 @@ function roundDue(it){ var f = String(it.freq || '').trim(); return !!roundStart
 // 見た（変わりなし）：増減0の「見た」を受付に残す。押したら「見ました」にして、次に開いたときから次の回まで出ない
 function seenIt(id){
   var it = item(id); if (!it || SEEN[id]) return;
-  SEEN[id] = 1; draw();
+  SEEN[id] = 1; SEENP[id] = 1; delete SAVED[id]; draw();
   call({ action: 'zk_add', id: id, spec: it.rows[0] ? it.rows[0].spec : '', seen: true }, function(r){
+    delete SEENP[id];
     if (!r || !r.ok) { delete SEEN[id]; draw(); toast('送れませんでした：' + esc(r && r.error), true); return; }
-    toast(it.name + '：見ました');
-  }, function(m){ delete SEEN[id]; draw(); toast('送れませんでした：' + m, true); });
+    SAVED[id] = 1; draw(); toast(it.name + '：保存しました');
+  }, function(m){ delete SEENP[id]; delete SEEN[id]; draw(); toast('送れませんでした：' + m, true); });
 }
 // 1.8.0（12/17 北村さん）：「このまとまりは全部見た」。月初は石川さん約50品・曽我さん約38品が出るので、1品ずつ押さなくてよいように
 // 対象＝そのまとまりで今日見る品のうち、見る頻度の回にまだ見ていない・まだ押していない・線以下でない品（線以下の品は1品ずつ確かめる）
@@ -219,14 +227,14 @@ function groupCands(g){
   if (OTHER) return [];
   return view().filter(function(e){ var it = e.it; return e.g === g && !it.book && !it.byDate && it.rows.length === 1 && roundDue(it) && !SEEN[it.id] && !lowNow(it); }).map(function(e){ return e.it; });
 }
-function gBtn(g){ var n = groupCands(g).length; return n ? '<button class="gseen" data-gseen="' + esc(g) + '">このまとまりは全部見た（まだの ' + n + '品）</button>' : ''; }
+function gBtn(g){ var n = groupCands(g).length; return n ? '<button class="gseen" data-gseen="' + esc(g) + '">このまとまりは全部見た（まだの ' + n + '品）</button><div class="gnote">まだ押していない ' + n + '品を「変わりなし」にします</div>' : ''; }
 // 押したらすぐ「見ました」にし、5秒は「取り消す」を出す。5秒たったら（画面を閉じたらすぐ）まとめて送る
 function seenGroup(g){
   if (GSEEN) sendG();
   var L = groupCands(g); if (!L.length) return;
   L.forEach(function(it){ SEEN[it.id] = 1; });
   GSEEN = { g: g, list: L.map(function(it){ return { id: it.id, spec: it.rows[0].spec }; }), t: setTimeout(sendG, 5000) };
-  $('undoT').textContent = g + '：' + L.length + '品を「見た」にしました';
+  $('undoT').textContent = g + '：' + L.length + '品を「変わりなし」にしました';
   $('undo').style.display = 'flex'; draw();
 }
 function undoG(){
@@ -239,8 +247,13 @@ function sendG(){
   clearTimeout(G.t); GSEEN = null; $('undo').style.display = 'none';
   call({ action: 'zk_seen_many', items: G.list }, function(r){
     if (!r || !r.ok) { G.list.forEach(function(x){ delete SEEN[x.id]; }); draw(); toast('送れませんでした：' + ((r && r.error) || ''), true); return; }
-    toast(G.g + '：' + r.n + '品を見たにしました');
+    G.list.forEach(function(x){ SAVED[x.id] = 1; }); draw(); toast(G.g + '：' + r.n + '品を「変わりなし」で保存しました');
   }, function(m){ G.list.forEach(function(x){ delete SEEN[x.id]; }); draw(); toast('送れませんでした：' + m, true); });
+}
+// 1.10.0：押した分はその場で保存している。送っている間は「保存中…」、送れたら「✓ 保存しました」
+function saveMark(it){
+  var wait = SEENP[it.id] || (GSEEN && GSEEN.list.some(function(x){ return x.id === it.id; })) || it.rows.some(function(r){ var k = key(it.id, r.spec); return PEND[k] || SENT[k] || PTO[k] != null || BUSY[k]; });
+  return wait ? '<div class="sv wait">保存中…</div>' : SAVED[it.id] ? '<div class="sv">✓ 保存しました</div>' : '';
 }
 function freqShort(f){ f = String(f || '').trim(); return !f || f === '都度' ? '' : /^(月1|月2|年2回|定期)$/.test(f) ? f : '数えない'; }
 function freqText(f){ f = String(f || '').trim(); return !f || f === '都度' ? '' : f === '月2' ? '月2回（1日と15日から・見るまで出る）' : f === '月1' ? '月1回（1日から・見るまで出る）' : f === '定期' ? '定期で届く（線以下のときだけ見る）' : f === '年2回' ? '年2回（4月20日と11月20日から・見るまで出る）' : '数えなくてよい'; }
@@ -311,17 +324,12 @@ function draw(){
     h += '<div class="card"><b>' + esc(it.name) + '</b>' + (tot !== null ? '<span class="tot">計 ' + fmt(tot) + esc(it.unit) + '</span>' : '') + (it.book === 'meisai' ? '<span class="bk">明細一覧表の在庫・期限を選んで直す</span>' + ((it.id === 'BACON' || it.id === 'BACON_KIRI') && D.pending && D.pending.length ? '<span class="pd">ラベル発行に決定待ちがあります（' + D.pending.map(function(x){ return esc(x.md) + ' ' + x.total + '枚'; }).join('・') + '）。決定すると在庫に入ります</span>' : '') : '');
     // 発注の線（12/16）：数の品は、残りが線以下なら赤で「線以下」
     var chk = it.kind === 'check' && !it.book && !it.byDate, ln = it.line && it.line !== '—' ? it.line : '';
-    // 1.9.0（12/17 北村さん）：発注の線と見る頻度を1行に（頻度は「月1」など短く）
-    var canSeen = !OTHER && !it.book && !it.byDate && it.rows.length === 1 && roundDue(it), meta = [];
-    if (ln) {
-      var th = !chk ? lineNum(it) : null, low = th != null && it.rows.length === 1 && shownN(it, it.rows[0]) <= th;
-      meta.push(low ? '<i class="lw">発注の線：' + esc(ln) + '　線以下</i>' : '発注の線：' + esc(ln));
-    }
-    var fq = freqShort(it.freq); if (fq) meta.push(esc(fq));
-    if (canSeen && chk && SEEN[it.id]) meta.push('<span class="sn">見ました</span>');   // 数の品は行の右に出す
-    if (meta.length) h += '<span class="ln">' + meta.join('　') + '</span>';
+    // 1.10.0（12/17 北村さん・曽我さんと使って）：カードは呼び名と問い（数の品は数）だけ。発注の線・見る頻度・頼む量の小さい文字は出さない
+    var canSeen = !OTHER && !it.book && !it.byDate && it.rows.length === 1 && roundDue(it);
+    if (chk) { var q = String(it.ask || '').trim(); h += '<div class="ask">' + esc(q || (ln ? '発注の線：' + ln : 'まだある？')) + '</div>'; }
+    else if (ln) { var th = lineNum(it); if (th != null && it.rows.length === 1 && shownN(it, it.rows[0]) <= th) h += '<span class="lowx">線以下です</span>'; }
     if (it.plan && it.rows.length === 1 && !/作る/.test(e.g)) { var pn = r2(it.plan.n < 0 ? 0 : it.plan.n), same = shownN(it, it.rows[0]) === pn; h += '<div class="pl"><span>弁当予定の見込み（今日の終わり）：' + fmt(pn) + esc(it.unit) + (it.plan.raw < 0 ? '（足りない見込み）' : '') + '<small style="display:block;color:var(--sub)">今日使う ' + fmt(it.plan.need) + esc(it.unit) + (it.plan.today > 0 ? '・今日' + (it.id === 'AJITAMA' ? '作る' : '届く') + ' ' + fmt(it.plan.today) + esc(it.unit) + 'は入っていない' : '') + '・違えば＋−で直す</small></span>' + (same ? '<small style="color:var(--ok)">見込みどおり</small>' : '<button onclick="toPlan(\'' + esc(it.id) + '\')">' + fmt(pn) + esc(it.unit) + 'にする</button>') + '</div>'; }
-    if (it.byDate && !it.rows.length) h += '<div class="hint" style="font-size:12px;color:var(--sub);padding:8px 0">いま塩漬け中のものはありません</div>';
+    if (it.byDate && !it.rows.length) h += '<div class="hint" style="font-size:14px;color:var(--sub);padding:8px 0">いま塩漬け中のものはありません</div>';
     it.rows.forEach(function(r){
       var k = key(it.id, r.spec), p = PEND[k] || SENT[k] || PTO[k] != null;
       var label = it.byDate ? esc(r.spec) + '<small>漬け　' + daysMark(r.days) + (r.days < 0 ? '日付を確かめて（減らせます）' : r.days ? '漬けて' + r.days + '日' : '今日漬けた') + '</small>' : (r.spec ? esc(r.spec) + '<small>g</small>' : '');
@@ -330,13 +338,13 @@ function draw(){
       if (lots.length) label += '<span class="lots">' + (lots.length > 1 ? '古い順 ' : '') + lots.map(function(L){ return esc(L.d) + '×' + fmt(L.n); }).join('・') + '</span>';
       // チェックの品：押すと「線以下」、もう一度押すと戻る（押し間違いを直す。発注したら発注した人が0に戻す）
       // 1.9.0：チェックの品は「まだある」「線以下」を横に並べ、今の状態のほうに色を付ける
-      if (chk) { var on = shownN(it, r) > 0; h += '<div class="rw" data-id="' + esc(it.id) + '" data-sp="' + esc(r.spec) + '"><button class="chk' + (on ? '' : ' ok') + (p ? ' pend' : '') + '" data-c="0">まだある</button><button class="chk' + (on ? ' on' : '') + (p ? ' pend' : '') + '" data-c="1">線以下</button></div>'; return; }
+      if (chk) { var on = shownN(it, r) > 0; h += '<div class="rw" data-id="' + esc(it.id) + '" data-sp="' + esc(r.spec) + '"><button class="chk' + (on ? '' : ' ok') + (p ? ' pend' : '') + '" data-c="0">ある</button><button class="chk' + (on ? ' on' : '') + (p ? ' pend' : '') + '" data-c="1">ない</button></div>'; return; }
       h += '<div class="rw" data-id="' + esc(it.id) + '" data-sp="' + esc(r.spec) + '"><span class="sp">' + label + '</span>' +
         '<button data-d="-1"' + (stepOf(it) >= 10 ? ' class="wide"' : '') + '>' + (stepOf(it) !== 1 ? '−' + fmt(stepOf(it)) : '−') + '</button><button class="n' + (p || BUSY[k] ? ' pend' : '') + '" data-to="1">' + fmt(shownN(it, r)) + '<small>' + esc(it.unit) + '' + '</small></button><button data-d="1"' + (stepOf(it) >= 10 ? ' class="wide"' : '') + '>' + (stepOf(it) !== 1 ? '＋' + fmt(stepOf(it)) : '＋') + '</button>' +
         (canSeen ? (SEEN[it.id] ? '<span class="seenok">見ました</span>' : '<button class="seen" data-seen="' + esc(it.id) + '">見た</button>') : '') + '</div>';
     });
     if (it.byDate) h += '<button class="addd" data-add="' + esc(it.id) + '" style="margin:8px 0;border:1px dashed var(--line);background:none;border-radius:8px;padding:8px;width:100%;min-height:48px;font-size:14px;color:var(--sub)">＋ 漬けた日を足す</button>';
-    h += '</div>';
+    h += saveMark(it) + '</div>';
   });
   if (g0 !== null) h += gBtn(g0);
   if (!OTHER) { var nO = 0; OTHER = true; nO = view().length; OTHER = false; if (nO) h += '<button class="more" onclick="toOther(true)">ほかの品（今日は見なくてよい ' + nO + '品）を開く</button>'; }
@@ -396,7 +404,8 @@ function flush(id, sp){
       if (op.extra) NEEDLOAD = true;   // 閉じるときに重ねて送った差がある：返事の数より後の数があるので、全部終わってから読み直す
       else if (r) { r.n = res.n; if (res.lots) r.lots = res.lots; }
       if (PTO[k] == null && !PEND[k]) unkeep(k);
-      if (it && it.kind === 'check' && !it.book && !it.byDate) toast(it.name + '：' + (res.n > 0 ? '線以下にしました' : 'まだある に戻しました'));
+      SAVED[id] = 1;   // 1.10.0：「✓ 保存しました」
+      if (it && it.kind === 'check' && !it.book && !it.byDate) toast(it.name + '：' + (res.n > 0 ? '「ない」で保存しました' : '「ある」で保存しました'));
       else if (it) toast(it.name + (sp ? ' ' + specText(it, sp) : '') + '：' + (hasTo ? fmt(res.n) + it.unit + 'にしました' : (d > 0 ? '+' : '') + fmt(d) + ' → ' + fmt(res.n) + it.unit) + (res.where ? '（' + res.where + '）' : ''));
       if (next()) return;
       if ((it && it.byDate && res.n === 0) || NEEDLOAD) reload();   // 漬けた日の行が0になったら読み直して消す
