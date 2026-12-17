@@ -12,7 +12,7 @@
 <link rel="manifest" href="zaiko.webmanifest">
 <link rel="apple-touch-icon" href="zaiko-180.png">
 <link rel="icon" type="image/png" href="zaiko-192.png">
-<meta name="zk-page" content="在庫 1.8.0">
+<meta name="zk-page" content="在庫 1.9.0">
 <title>在庫チェック</title>
 <!-- 【山水】在庫カウンター（#25：商品在庫・仕込み在庫・ベーコンの塩漬け中）。受付（ラベル発行の Apps Script）の zk_data / zk_add を呼ぶ -->
 <style>
@@ -27,23 +27,23 @@ header{flex:none;display:flex;align-items:center;gap:8px;padding:16px 16px 8px;b
 header h1{flex:1;font-size:18px;font-weight:600;margin:0}
 nav{flex:none;padding:8px 16px;display:flex;gap:8px;overflow-x:auto;border-bottom:1px solid var(--line);scrollbar-width:none}
 nav::-webkit-scrollbar{display:none}
-nav button{flex:none;border:1px solid var(--line);background:#fff;border-radius:16px;padding:8px 16px;font-size:14px;color:var(--sub)}
+nav button{flex:none;border:1px solid var(--line);background:#fff;border-radius:22px;padding:0 16px;min-height:44px;font-size:14px;color:var(--sub)}
 nav button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px 16px 32px}
 h2{font-size:13px;color:var(--sub);margin:16px 0 8px;padding-left:16px;font-weight:normal}
-.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 16px;margin-bottom:8px}
-.card b{font-size:16px;font-weight:600;display:inline-block;padding-top:8px}
-.card .bk{display:block;font-size:11px;color:var(--sub)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 12px;margin-bottom:6px}
+.card b{font-size:16px;font-weight:600;display:inline-block;padding-top:6px}
+.card .bk{display:block;font-size:12.5px;color:var(--sub)}
 .card .tot{font-size:14px;margin-left:8px;color:var(--ink)}
-.rw{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.rw{display:flex;align-items:center;gap:6px;padding:4px 0;border-top:1px solid var(--line)}
 .rw:first-of-type{border-top:none}
 .sp{flex:1;font-size:17px;font-weight:500}
 .sp .lots{display:block;font-size:12px;font-weight:normal;color:var(--sub);margin-top:4px}
 .sp small{font-size:12px;font-weight:normal;color:var(--sub)}
-.rw button{min-width:48px;padding:0 8px;height:48px;border-radius:8px;border:1px solid var(--line);background:#faf8f5;font-size:24px;line-height:1;color:var(--ink)}
-.n{min-width:64px;text-align:center;font-size:22px;font-weight:600;border:none;background:none;padding:0;color:var(--ink)}
+.rw button{min-width:44px;padding:0 8px;height:44px;border-radius:8px;border:1px solid var(--line);background:#faf8f5;font-size:24px;line-height:1;color:var(--ink)}
+.n{min-width:56px;text-align:center;font-size:22px;font-weight:600;border:none;background:none;padding:0;color:var(--ink)}
 .n.pend{color:var(--main)}
-.n small{display:block;font-size:11px;font-weight:normal;color:var(--sub)}
+.n small{display:block;font-size:12.5px;font-weight:normal;color:var(--sub)}
 .msg{padding:8px 16px;border-radius:8px;margin:8px 0;font-size:14px;line-height:1.6;white-space:pre-line}
 .msg.ng{background:#fdecea;color:var(--ng)}
 .msg.ok{background:#e8f5ec;color:var(--ok)}
@@ -75,27 +75,30 @@ h2{font-size:13px;color:var(--sub);margin:16px 0 8px;padding-left:16px;font-weig
 .kp button{height:56px;font-size:24px;border-radius:8px;border:1px solid var(--line);background:#faf8f5;color:var(--ink)}
 .rw button.wide{font-size:18px}
 /* 在庫 1.4.0：担当を選ぶ・チェックの品（12/16 北村さん） */
-header #who{flex:none;border:1px solid var(--line);background:#fff;border-radius:16px;padding:8px 16px;font-size:14px;color:var(--ink);min-height:40px}
+header #who{flex:none;border:1px solid var(--line);background:#fff;border-radius:16px;padding:8px 16px;font-size:14px;color:var(--ink);min-height:44px}
 .pick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pick button{min-height:64px;border-radius:8px;border:1px solid var(--line);background:#faf8f5;font-size:20px;font-weight:600;color:var(--ink)}
 .pick button.on{border-color:var(--ink);background:#fff}
 .pick button.all{grid-column:1 / -1;font-size:16px;font-weight:normal}
-.card .ln{display:block;font-size:12px;color:var(--sub)}
-.card .ln.low{color:var(--main);font-weight:600}
-.rw button.chk{flex:none;min-width:112px;font-size:16px;font-weight:600;color:var(--sub);background:#fff}
+.card .ln{display:block;font-size:12.5px;color:var(--sub);padding-bottom:2px}
+.card .ln .lw{font-style:normal;color:var(--main);font-weight:600}
+.card .ln .sn{color:var(--ok)}
+.rw button.chk{flex:1;font-size:16px;font-weight:600;color:var(--sub);background:#fff}
 .rw button.chk.on{background:var(--main);border-color:var(--main);color:#fff}
+.rw button.chk.ok{background:#e8f5ec;border-color:var(--ok);color:var(--ok)}
 .rw button.chk.pend{opacity:.7}
 /* 在庫 1.6.0：今日見る品・弁当予定の見込み（12/16 北村さん） */
 .today{font-size:12px;color:var(--sub);padding:8px 0 0}
 .more{margin:16px 0;border:1px dashed var(--line);background:none;border-radius:8px;padding:8px;width:100%;min-height:48px;font-size:14px;color:var(--sub)}
-.card .fq{display:block;font-size:11px;color:var(--sub)}
-.card .pl{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink);padding:8px 0 0}
+.card .fq{display:block;font-size:12.5px;color:var(--sub)}
+.card .pl{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink);padding:4px 0}
 .card .pl span{flex:1}
-.card .pl button{flex:none;min-height:40px;border-radius:8px;border:1px solid var(--main);background:#fff;color:var(--main);font-size:14px;font-weight:600;padding:0 16px}
+.card .pl button{flex:none;min-height:44px;border-radius:8px;border:1px solid var(--main);background:#fff;color:var(--main);font-size:14px;font-weight:600;padding:0 16px}
 button.gseen{display:block;width:100%;margin:4px 0 16px;min-height:48px;border-radius:8px;border:1px solid var(--ok);background:var(--ok);color:#fff;font-size:15px;font-weight:600}
 #undo{position:fixed;left:16px;right:16px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:6;display:none;align-items:center;gap:12px;justify-content:space-between}
 #undo button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:15px;font-weight:600;padding:0 16px}
-button.seen{display:block;margin:8px 0 0;min-height:40px;border-radius:8px;border:1px solid var(--ok);background:#fff;color:var(--ok);font-size:14px;font-weight:600;padding:0 16px}
+.rw button.seen{flex:none;margin-left:4px;border:1px solid var(--ok);background:#fff;color:var(--ok);font-size:15px;font-weight:600;padding:0 12px}
+.rw .seenok{flex:none;margin-left:4px;min-width:44px;font-size:12.5px;color:var(--ok);text-align:center;line-height:1.2}
 #ptr{height:0;overflow:hidden;text-align:center;font-size:12px;color:var(--sub);line-height:40px;transition:height .2s}
 </style>
 </head>
@@ -108,7 +111,7 @@ button.seen{display:block;margin:8px 0 0;min-height:40px;border-radius:8px;borde
 <div id="sheet"><div class="in" id="sheetIn"></div></div>
 <script>
 var EXEC = 'https://script.google.com/macros/s/AKfycbxVxiq_zZ6LFz_cWhz-RmKAFZ2ccub7rMukNTPgRcwmVwTB3gzC7A7fm0Pg1Ume7xG0/exec'; // リポジトリには書かない。公開するときに受付のURLへ置き換える
-var PAGE = '在庫 1.8.0';   // 画面の版（上の meta zk-page と同じにする）。新しい版が公開されたら、戻ったときに入れ替える
+var PAGE = '在庫 1.9.0';   // 画面の版（上の meta zk-page と同じにする）。新しい版が公開されたら、戻ったときに入れ替える
 var GSEEN = null;   // 1.8.0：「このまとまりは全部見た」を送る前（数秒は取り消せる）
 var D = null, SEEN = {}, OTHER = false, filter = '', PEND = {}, TIMER = {}, BUSY = {}, PTO = {}, SENT = {}, NEEDLOAD = false, CALC = null, FORCE = {}, CONFL = [];
 // PEND：まだ送っていない差／PTO：電卓で入れた、まだ送っていない「今の数」／SENT：送って返事を待っている分（1行に1つずつ順に送る・12/10）
@@ -239,6 +242,7 @@ function sendG(){
     toast(G.g + '：' + r.n + '品を見たにしました');
   }, function(m){ G.list.forEach(function(x){ delete SEEN[x.id]; }); draw(); toast('送れませんでした：' + m, true); });
 }
+function freqShort(f){ f = String(f || '').trim(); return !f || f === '都度' ? '' : /^(月1|月2|年2回|定期)$/.test(f) ? f : '数えない'; }
 function freqText(f){ f = String(f || '').trim(); return !f || f === '都度' ? '' : f === '月2' ? '月2回（1日と15日から・見るまで出る）' : f === '月1' ? '月1回（1日から・見るまで出る）' : f === '定期' ? '定期で届く（線以下のときだけ見る）' : f === '年2回' ? '年2回（4月20日と11月20日から・見るまで出る）' : '数えなくてよい'; }
 function drawNav(){
   var h = '<button class="' + (filter ? '' : 'on') + '" data-g="">全部</button>';
@@ -307,12 +311,15 @@ function draw(){
     h += '<div class="card"><b>' + esc(it.name) + '</b>' + (tot !== null ? '<span class="tot">計 ' + fmt(tot) + esc(it.unit) + '</span>' : '') + (it.book === 'meisai' ? '<span class="bk">明細一覧表の在庫・期限を選んで直す</span>' + ((it.id === 'BACON' || it.id === 'BACON_KIRI') && D.pending && D.pending.length ? '<span class="pd">ラベル発行に決定待ちがあります（' + D.pending.map(function(x){ return esc(x.md) + ' ' + x.total + '枚'; }).join('・') + '）。決定すると在庫に入ります</span>' : '') : '');
     // 発注の線（12/16）：数の品は、残りが線以下なら赤で「線以下」
     var chk = it.kind === 'check' && !it.book && !it.byDate, ln = it.line && it.line !== '—' ? it.line : '';
+    // 1.9.0（12/17 北村さん）：発注の線と見る頻度を1行に（頻度は「月1」など短く）
+    var canSeen = !OTHER && !it.book && !it.byDate && it.rows.length === 1 && roundDue(it), meta = [];
     if (ln) {
       var th = !chk ? lineNum(it) : null, low = th != null && it.rows.length === 1 && shownN(it, it.rows[0]) <= th;
-      h += '<span class="ln' + (low ? ' low' : '') + '">発注の線：' + esc(ln) + (low ? '　線以下' : '') + '</span>';
+      meta.push(low ? '<i class="lw">発注の線：' + esc(ln) + '　線以下</i>' : '発注の線：' + esc(ln));
     }
-    var fq = freqText(it.freq); if (fq) h += '<span class="fq">見る頻度：' + esc(fq) + '</span>';
-    if (!OTHER && !it.book && !it.byDate && it.rows.length === 1 && roundDue(it)) h += SEEN[it.id] ? '<span class="fq" style="color:var(--ok)">見ました（次の回まで出ません）</span>' : '<button class="seen" data-seen="' + esc(it.id) + '">見た（変わりなし）</button>';
+    var fq = freqShort(it.freq); if (fq) meta.push(esc(fq));
+    if (canSeen && chk && SEEN[it.id]) meta.push('<span class="sn">見ました</span>');   // 数の品は行の右に出す
+    if (meta.length) h += '<span class="ln">' + meta.join('　') + '</span>';
     if (it.plan && it.rows.length === 1 && !/作る/.test(e.g)) { var pn = r2(it.plan.n < 0 ? 0 : it.plan.n), same = shownN(it, it.rows[0]) === pn; h += '<div class="pl"><span>弁当予定の見込み（今日の終わり）：' + fmt(pn) + esc(it.unit) + (it.plan.raw < 0 ? '（足りない見込み）' : '') + '<small style="display:block;color:var(--sub)">今日使う ' + fmt(it.plan.need) + esc(it.unit) + (it.plan.today > 0 ? '・今日' + (it.id === 'AJITAMA' ? '作る' : '届く') + ' ' + fmt(it.plan.today) + esc(it.unit) + 'は入っていない' : '') + '・違えば＋−で直す</small></span>' + (same ? '<small style="color:var(--ok)">見込みどおり</small>' : '<button onclick="toPlan(\'' + esc(it.id) + '\')">' + fmt(pn) + esc(it.unit) + 'にする</button>') + '</div>'; }
     if (it.byDate && !it.rows.length) h += '<div class="hint" style="font-size:12px;color:var(--sub);padding:8px 0">いま塩漬け中のものはありません</div>';
     it.rows.forEach(function(r){
@@ -322,9 +329,11 @@ function draw(){
       var lots = r.lots ? shownLots(it, r) : [];
       if (lots.length) label += '<span class="lots">' + (lots.length > 1 ? '古い順 ' : '') + lots.map(function(L){ return esc(L.d) + '×' + fmt(L.n); }).join('・') + '</span>';
       // チェックの品：押すと「線以下」、もう一度押すと戻る（押し間違いを直す。発注したら発注した人が0に戻す）
-      if (chk) { var on = shownN(it, r) > 0; h += '<div class="rw" data-id="' + esc(it.id) + '" data-sp="' + esc(r.spec) + '"><span class="sp"><small>' + (on ? '線以下になっています' : '線以下になったら押す') + '</small></span><button class="chk' + (on ? ' on' : '') + (p ? ' pend' : '') + '" data-c="1">' + (on ? '線以下' : 'まだある') + '</button></div>'; return; }
+      // 1.9.0：チェックの品は「まだある」「線以下」を横に並べ、今の状態のほうに色を付ける
+      if (chk) { var on = shownN(it, r) > 0; h += '<div class="rw" data-id="' + esc(it.id) + '" data-sp="' + esc(r.spec) + '"><button class="chk' + (on ? '' : ' ok') + (p ? ' pend' : '') + '" data-c="0">まだある</button><button class="chk' + (on ? ' on' : '') + (p ? ' pend' : '') + '" data-c="1">線以下</button></div>'; return; }
       h += '<div class="rw" data-id="' + esc(it.id) + '" data-sp="' + esc(r.spec) + '"><span class="sp">' + label + '</span>' +
-        '<button data-d="-1"' + (stepOf(it) >= 10 ? ' class="wide"' : '') + '>' + (stepOf(it) !== 1 ? '−' + fmt(stepOf(it)) : '−') + '</button><button class="n' + (p || BUSY[k] ? ' pend' : '') + '" data-to="1">' + fmt(shownN(it, r)) + '<small>' + esc(it.unit) + '' + '</small></button><button data-d="1"' + (stepOf(it) >= 10 ? ' class="wide"' : '') + '>' + (stepOf(it) !== 1 ? '＋' + fmt(stepOf(it)) : '＋') + '</button></div>';
+        '<button data-d="-1"' + (stepOf(it) >= 10 ? ' class="wide"' : '') + '>' + (stepOf(it) !== 1 ? '−' + fmt(stepOf(it)) : '−') + '</button><button class="n' + (p || BUSY[k] ? ' pend' : '') + '" data-to="1">' + fmt(shownN(it, r)) + '<small>' + esc(it.unit) + '' + '</small></button><button data-d="1"' + (stepOf(it) >= 10 ? ' class="wide"' : '') + '>' + (stepOf(it) !== 1 ? '＋' + fmt(stepOf(it)) : '＋') + '</button>' +
+        (canSeen ? (SEEN[it.id] ? '<span class="seenok">見ました</span>' : '<button class="seen" data-seen="' + esc(it.id) + '">見た</button>') : '') + '</div>';
     });
     if (it.byDate) h += '<button class="addd" data-add="' + esc(it.id) + '" style="margin:8px 0;border:1px dashed var(--line);background:none;border-radius:8px;padding:8px;width:100%;min-height:48px;font-size:14px;color:var(--sub)">＋ 漬けた日を足す</button>';
     h += '</div>';
@@ -351,7 +360,13 @@ $('list').addEventListener('click', function(e){
   var it = item(rw.dataset.id), r = row(it, rw.dataset.sp), k = key(it.id, r.spec);
   if (it.book === 'meisai') { askLot(it, r); return; }   // 1.13.0：生ベーコン・切り落としは期限を選んで直す
   if (b.dataset.to) { askTo(it, r); return; }
-  var d = b.dataset.c ? (shownN(it, r) > 0 ? -shownN(it, r) : 1) : r2(Number(b.dataset.d) * stepOf(it));
+  var d;
+  if (b.dataset.c != null) {   // 1.9.0：チェックの品。今と同じほうを押したら「見た」を残す（まだある＝見た（変わりなし）と同じ）
+    var now0 = shownN(it, r), want = b.dataset.c === '1';
+    if ((now0 > 0) === want) { if (!PEND[k]) seenIt(it.id); return; }
+    d = want ? 1 : -now0;
+    if (r2((PEND[k] || 0) + d) === 0) { PEND[k] = 0; delete SEEN[it.id]; seenIt(it.id); return; }   // 押し間違いを戻した：差は送らず「見た」だけ
+  } else d = r2(Number(b.dataset.d) * stepOf(it));
   var now = shownN(it, r), mx = Number(it.max) || 999;
   if (r2(now + d) < 0) { if (now > 0) d = -now; else { toast('0より少なくはできません', true); return; } }   // 450gから−100を押していっても0まで行けるように
   if (r2(now + d) > mx) { toast(mx + it.unit + 'より多くはできません', true); return; }
