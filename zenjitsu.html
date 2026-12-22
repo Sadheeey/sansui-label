@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>前日LINE</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="前日LINE">
+<meta name="application-name" content="前日LINE">
+<meta name="theme-color" content="#FAF8F5">
+<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0BAMAAADP4xsBAAAAMFBMVEX////+/v79/f38/Pz7+/vu7u6ioqKQkJCJiYljY2MgICAfHx8eHR0eHBweGxseGxr5clhCAAAEsklEQVR42u2aUWhbVRjH/ydpBbG5O8mcaLc2Ce0Y2tWma5mjW2sVlZI1rgNtlMlQ0YE4EAUfJtuDIPahDwo+iDKGUwSzClvX+iDDWQsVYV2TNnYwWVmSThBqk5u0Oovee3yQiWS5Pefc3CtDTx7vSX75c853/t93vnPJAtz6eKDQCq3QCq3QCq3QCq3QCq3QCq3QCv1fQ9esM8YKOufXxE9toVnuIa6yn3PUBpqt9HzI1pdN6M62WSqPXuw6ci7FEe19ou+ZnDS60PXSCW8HB20kkmj1S0YI6xg+sWMDb6qLTT8kOqwmjVi0WkrXuyKLy9xlbJ8zDr+blUKz0AvZSePRsH9dcCH/eeRa6XKeSqHrNSO4Kz7AEf378DEt0nZQCj03O5H6NRE7j/Wij6C55dBJb01pUQLNGqIz3uEDacpRzdLRvlTTy/dTCXS9D7cVuWSApbMf4cGDEujS5DvY1xMR8CBji49tS2fF41pP+n/sDQk5Z83j/gUmvmXYbr3k3UtF0OSLtiAb18VVs9Tyw4JOHmpOGrqEauRCW2fF0L79nkaIq2bMA+hiaEYQ0sXRBKBUGE0AKjHXcllQv5XSLgAgf7Xy80C4WjTr7LQYmaFVoldOWal+PlsdmrW8eabySO2mRlod2hy3SL2+jEZvycIMAPH0W03IK1UuI5l/alvlkY2xKpcRvnjcreAj0xZeQqreMggE1KmAZ098Z7JvTzPUCXQle+I7k2174juTbXvyZcyIE8sIUq6QGaBu2RPfmcTs6eldNy9jzIllhG8QbgVfJXsizmwZZU9i1ZOIQ9mtngSChGtPiWTFpPta1hV7AlC7le9QfHt6pNLzP7i1k0iEFASfOVU9iTiUHXsSdChb9uRM8FlUTyT8/7InIgehMmd06DoVwxLGIHFGJ8QERNFAhlKJM7qWWWoTQ6+cNrMyZ3TSGzhtiqEzS+EaibkmU5TWfS/UWmB7viGkX0I1bc9vHs2IoM26s1c3EvzLzTiLLeOl2uZPW3U+OXo264lItWtzo6nU9c9iXwNAsf1GBr7pr+5sOXTS613NyXiI9rZmBBMY+KfLsc4K7dqPN0TaskSqExx88e8m840UO7eWrNhk/lKjdlvjtacaKQAjNHhGqjVuZaq+yFtHdyDkB5ihaxTA/LnxzjJ5BXPF6HvPKitYmSq5+PqzMwUCmF+VMgCQj45sL19GWrhyV/wilU0F/m8/2DQ8DQAmALCaoUmYV8q/FbdzeYKGS0PNBcA8CgAo3tehRe4uj2D/zlbrKx+ywLmoWrujdV9PyGx+bjbtSQw4c1EF0jhd0BEDAFxb+sSI7Nk7Un67ZvN6DSQQ+GuiYewe7E5fSs50AA7W1wCA+QtjZvDwMoXjGd2IjnSHfjqWBRxX/cvxMUaOT4RdQEcfaKD3Hlh0o8QZyi3OPzbm+DEJwO1vaN310qJFVKe+C65OPTkGN1SPst7t/TlpNOG8NW5uqTOod2XtfMiVSrXoO7IsTxZT/dvqLIULqqln9f0J6sYZnRR77pEPPBHVxNM/Jb9bhOYapcu5V3PuoFmTYKtJHo3lUhguodW7OAqt0Aqt0Aqt0Aqt0Aqt0Aqt0ArtyudPNd+lsTavzBIAAAAASUVORK5CYII=">
+<!-- 前日LINE v1.0.0。設計/曽我さんLINE画面/ の build.py が index.html（Claudeの中の画面）から作る。ここを直接直さない。
+     manifest は付けない（付けると、合言葉の付いたリンクのままホーム画面に入らないため） -->
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#FAF8F5,#161616);--ink:light-dark(#1E1B1A,#f2f2f2);--sub:light-dark(#5c5c5c,#b0b0b0);--line:light-dark(#d9d9d9,#3d3d3d);--soft:light-dark(#fff,#232323);--mark:light-dark(#fff176,#6b5f00);--warn:light-dark(#b3261e,#ff9a92);--btn:light-dark(#161616,#fff176);--btnink:light-dark(#fff,#161616)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+main{max-width:560px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(136px + env(safe-area-inset-bottom,0px))}
+button,textarea,input{touch-action:manipulation}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:48px}
+:focus-visible{outline:3px solid #1a73e8;outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<style>
+header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{font-size:20px;line-height:1.3;margin:0;font-weight:600}
+#re{font-size:13px;color:var(--sub);text-align:right;padding:0;flex:none}
+#days{display:flex;gap:8px;overflow-x:auto;margin:8px -16px 16px;padding:3px 16px}
+#days button{flex:none;border:1px solid var(--line);border-radius:8px;padding:0 16px}
+#days [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<header><h1>前日LINE</h1><button id="re" type="button">読み込み中</button></header>
+<div id="days" role="group" aria-label="お届け日"></div>
+<style>
+#warn{margin:16px 0 0;padding:0;list-style:none;color:var(--warn);font-size:15px}
+#warn li+li{margin-top:8px}
+#make{display:block;margin-top:16px;font-size:14px;color:var(--sub)}
+#seizo{display:block;width:100%;margin-top:4px;padding:10px 12px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;resize:vertical}
+#msg{border:1px solid var(--line);margin-top:16px;padding:16px;background:var(--soft);border-radius:8px;overflow-wrap:anywhere;min-height:200px;user-select:text;-webkit-user-select:text}
+#msg p{margin:0;min-height:1.6em;white-space:pre-wrap}#msg mark{background:var(--mark);color:inherit;padding:0}
+#other{display:block;margin:8px auto 0;font-size:14px;color:var(--sub);text-decoration:underline}
+</style>
+<ul id="warn"></ul>
+<form id="keyf" hidden><label for="keyi">受け取ったリンクを貼ってください</label><input id="keyi" type="password" autocomplete="off"><button>はじめる</button></form>
+<style>#keyf{margin-top:16px}#keyi{display:block;width:100%;min-height:48px;margin:8px 0;padding:8px 12px;font:inherit;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:8px}#keyf button{width:100%;border:1px solid var(--ink);border-radius:8px}</style>
+<label id="make" for="seizo">製造（空なら「なし」）<textarea id="seizo" rows="2" placeholder="例：切り落とし 5パック"></textarea></label>
+<div id="msg" aria-live="polite"></div>
+<button id="other" type="button" hidden></button>
+</main>
+<style>
+#bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px))}
+#bar>div{max-width:560px;margin:0 auto}
+#copy{width:100%;min-height:60px;border-radius:10px;background:var(--btn);color:var(--btnink);font-size:18px;font-weight:600}
+#copy:disabled{background:var(--soft);color:var(--sub);cursor:default}
+#note{margin:0 0 8px;font-size:13px;color:var(--sub);text-align:center}
+</style>
+<div id="bar"><div><p id="note" hidden></p><button id="copy" type="button" disabled>読み込み中</button></div></div>
+<script id="logic">
+// 文を作る部分。型は北村さんと決めた短い形（12/23）。メールの lineText_ とは別
+const KINDS=['お重','丼大','丼並'],WD='日月火水木金土';
+const pad=n=>('0'+n).slice(-2);
+const jst=(add=0)=>{const d=new Date(Date.now()+9*36e5+add*864e5);return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())};
+const wday=y=>new Date(y+'T00:00:00Z').getUTCDay();
+const short=y=>(+y.slice(5,7))+'/'+(+y.slice(8));
+const md=y=>short(y)+'('+WD[wday(y)]+')';
+const hm5=t=>/^\d:/.test(t)?'0'+t:t,hm=t=>t.replace(/^0(\d:)/,'$1');
+const when=y=>(y===jst()?'今日':y===jst(1)?'明日':'')+md(y);
+// 半角を1、全角を2と数えた長さ。LINEの吹き出しは1行およそ全角17字
+const wide=t=>[...t].reduce((n,c)=>n+(c.charCodeAt(0)<256?1:2),0);
+// 商品は必ず次の行に、全角1つ下げて書く。どのスマホの書体でも商品の列がそろい、横にも伸びない
+const tm=t=>hm(t)||'時間未定';
+const GAP='\n　';
+const sp=t=>t.replace(/\s*[×x](?=\s*\d)/g,' ×');   // 「×」の左だけ半角をあける（北村さん 12/23）
+// 予約の中身を品ごとに分ける（括弧の中の「・」では分けない）。長い品は括弧の前でも分ける
+const items=c=>{let n=0,b='';const o=[];for(const x of c){if(x==='（'||x==='(')n++;if(x==='）'||x===')')n--;if(!n&&/[・。、]/.test(x)){o.push(b);b=''}else b+=x}
+  return[...o,b].map(x=>x.trim()).filter(Boolean).flatMap(x=>wide(x)>24&&x.indexOf('（')>0?[x.slice(0,x.indexOf('（')),x.slice(x.indexOf('（'))]:[x])};
+function parse(list,cnt,yoyaku){
+  const H=list[0]||[],c=n=>H.indexOf(n);
+  for(const n of ['キー','業者','注文番号','お届け日','仮引取','確定引取','確定受信','内容','状態','備考'])if(c(n)<0)throw new Error('予約一覧の見出し「'+n+'」が見つかりません');
+  const g=(r,n)=>String(r[c(n)]??'').trim();
+  const orders=list.slice(1).filter(r=>g(r,'状態')==='有効').map(r=>({id:g(r,'キー'),d:g(r,'お届け日'),v:g(r,'業者'),n:g(r,'注文番号'),k:g(r,'確定引取')?1:0,t:hm5(g(r,'確定引取')||g(r,'仮引取')),c:g(r,'内容'),s:/店頭引き渡し/.test(g(r,'確定受信')+g(r,'備考'))?1:0}));
+  const CH=cnt[0]||[],ci=['店頭 重','店頭 丼大','店頭 丼並'].map(n=>CH.indexOf(n)),counts={};
+  cnt.slice(1).forEach(r=>{if(/^\d+\/\d+$/.test(r[0]||'')&&!(r[0] in counts))counts[r[0]]=ci.map(i=>i<0||r[i]===undefined||r[i]===''||isNaN(+r[i])?null:+r[i])});
+  const rsv=yoyaku.slice(1).filter(r=>/^店頭/.test(r[8]||'')&&/^\d+[\/-]\d+[\/-]\d+$/.test(r[0]||'')).map(r=>{const p=r[0].split(/[\/-]/);return{d:p[0]+'-'+pad(p[1])+'-'+pad(p[2]),t:r[1]||'',n:r[2]||'',c:r[3]||''}});
+  return{orders,counts,rsv};
+}
+function dayOf(D,y){
+  const o=D.orders.filter(x=>x.d===y).sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0),cnt=D.counts[short(y)]||[null,null,null];
+  const rows=D.rsv.filter(x=>x.d===y).sort((a,b)=>(hm5(a.t)||'99')<(hm5(b.t)||'99')?-1:1),num=[0,0,0],other=[],warn=[];
+  rows.forEach(r=>{
+    let n=0;
+    for(const m of r.c.matchAll(/(お重|丼大|丼並|丼)\s*[×x]\s*(\d+)/g)){num[m[1]==='丼'?2:KINDS.indexOf(m[1])]+=+m[2];n++}
+    if(!n&&/お重|丼/.test(r.c))warn.push('予約の弁当の数が読めません：'+r.n);
+    other.push([tm(r.t)+' '+r.n,...items(sp(r.c))].join(GAP));
+  });
+  const tento=[];
+  KINDS.forEach((k,i)=>{
+    const n=Math.max(cnt[i]||0,num[i]);
+    if(cnt[i]!==null&&num[i]>cnt[i])warn.push(k+'は予約が'+num[i]+'個、弁当予定は'+cnt[i]+'個です。多い方で出しています');
+    if(n)tento.push(k+' ×'+n+(num[i]?' うち予約'+num[i]:''));
+  });
+  if(cnt.includes(null))warn.push('店頭の弁当の数が読めません。弁当予定を確かめてください');
+  o.filter(x=>!x.c).forEach(x=>warn.push('個数がまだ入っていない注文があります：'+x.v+' '+x.n));
+  o.filter(x=>!x.t).forEach(x=>warn.push('引取時間が入っていない注文があります：'+x.v+' '+x.n));
+  return{o,tento,other,warn,wait:o.filter(x=>!x.k).length};
+}
+const head=x=>x.v+' '+tm(x.t)+(x.s?' 店頭渡し':'');
+const line=(x,tag)=>[head(x)+(tag?' '+tag:''),...(x.c||'個数 確認中').replace(/(×\d+)\s+/g,'$1\n').split('\n').map(sp)].join(GAP);
+// 前に送った内容との違い
+function diff(base,o){
+  const was=new Map((base||[]).map(x=>[x.id,x])),tag={};
+  if(base)o.forEach(x=>{const w=was.get(x.id);tag[x.id]=!w?'追加':w.c!==x.c||(w.k&&(w.t!==x.t||!x.k))?'変更':''});
+  const gone=(base||[]).filter(w=>!o.some(x=>x.id===w.id));
+  return{tag,gone,any:gone.length>0||Object.values(tag).some(Boolean)};
+}
+function textA(y,d,seizo){
+  const s=[when(y)+'の予定です。'];
+  if(d.o.length)s.push('【宅配】'+(d.wait?'時間は仮':'')+'\n'+d.o.map(x=>line(x)).join('\n'));
+  if(d.tento.length)s.push('【店頭】\n'+d.tento.join('\n'));
+  if(d.other.length)s.push('【予約】\n'+d.other.join('\n'));
+  s.push('【製造】\n'+(seizo.trim()||'なし'));
+  return s.join('\n\n');
+}
+function textB(y,d,base,again){
+  const f=diff(base,d.o);
+  return when(y)+'の宅配\n'+(again?'変更があります。':'引取時間が確定しました。')+'\n\n'+[...d.o.map(x=>line(x,f.tag[x.id])),...f.gone.map(w=>line(w,'取消'))].join('\n');
+}
+// いまの状態。a・b＝前にコピーした記録
+function state(d,a,b){
+  const last=[a,b].filter(Boolean).sort((p,q)=>q.at-p.at)[0]||null;
+  const f=diff(last&&last.o,d.o),done=!!last&&(last.kind==='b'||last.o.every(x=>x.k));
+  const ready=!d.wait&&(d.o.length>0||f.gone.length>0);
+  return{last,f,done,ready,again:done&&f.any&&last.o.length>0,need:ready&&(!last?false:!done||f.any)};
+}
+</script>
+<script type="module">
+const $=i=>document.getElementById(i);
+let D=null,at=0,err='',busy=false,sent={},day='',kind='',picked=false,text='',noteT=0;
+const hhmm=t=>new Date(t+9*36e5).toISOString().slice(11,16);
+const stamp=t=>{const x=new Date(t+9*36e5).toISOString();return(x.slice(0,10)===jst()?'':short(x.slice(0,10))+' ')+x.slice(11,16)};
+const days=()=>[0,1,2,3,4,5,6,7].map(jst).filter(y=>![0,1].includes(wday(y)));
+const first=()=>days().find(y=>y>jst()&&wday(y)!==6)||days()[0];
+const ls={get(k){try{return localStorage.getItem(k)||''}catch{return''}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+// 合言葉：リンクの # の後ろ「デプロイID.合言葉」。この端末にだけ残す
+const KEYRE=/([\w-]{40,})\.([0-9a-f]{40,})/;
+const secret=()=>(location.hash.match(KEYRE)||ls.get('zl_key').match(KEYRE));
+if(location.hash.match(KEYRE))ls.set('zl_key',location.hash.slice(1));
+try{sent=JSON.parse(ls.get('zl_sent')||'{}');for(const k in sent)if(k.slice(0,10)<jst(-1))delete sent[k]}catch{sent={}}
+const el=(t,s,c)=>{const e=document.createElement(t);if(s!=null)e.textContent=s;if(c)e.className=c;return e};
+
+function setDay(y){day=y;picked=false;$('seizo').value=ls.get('seizo_'+y);draw()}
+function draw(){
+  if(!days().includes(day)){day=first();$('seizo').value=ls.get('seizo_'+day)}
+  $('days').replaceChildren(...days().map(y=>{const b=el('button',(y===jst()?'今日 ':'')+md(y));b.type='button';b.setAttribute('aria-pressed',y===day);b.onclick=()=>setDay(y);return b}));
+  $('re').textContent=busy?'確認中':at?hhmm(at)+' 時点　更新':'更新';
+  const w=[],push=t=>w.push(el('li',t));
+  if(err)push(err+(D?'（下は'+hhmm(at)+'時点の内容です）':''));
+  if(!D){$('warn').replaceChildren(...w);$('copy').disabled=true;$('copy').textContent=busy?'読み込み中':'まだコピーできません';return}
+  const d=dayOf(D,day),a=sent[day+'_a'],b=sent[day+'_b'],s=state(d,a,b);
+  // 出す文は1つだけ。共有をコピーした後に全部確定したら、時間の確定の文に入れ替える（共有がまだなら、確定した時間入りの共有のまま）
+  const auto=s.need||(b&&d.o.length&&!d.wait)?'b':'a';
+  if(!picked||auto==='a')kind=auto;
+  $('other').hidden=auto==='a';
+  $('other').textContent=kind==='b'?'店頭・製造も入った文を出す':'時間の確定の文に戻す';
+  d.warn.forEach(t=>push(t));
+  if(s.last&&s.f.any)push('前にコピーしたあとに変わりました：'+[...d.o.filter(x=>s.f.tag[x.id]).map(x=>x.v+' '+hm(x.t)+' '+x.c+'（'+s.f.tag[x.id]+'）'),...s.f.gone.map(x=>x.v+' '+x.c+'（取消）')].join('、'));
+  if(kind==='a'&&!d.o.length&&!d.tento.length&&!d.other.length)push('この日は弁当も店頭予約も入っていません。');
+  $('warn').replaceChildren(...w);
+  $('make').hidden=kind!=='a';
+  text=kind==='a'?textA(day,d,$('seizo').value):textB(day,d,s.last&&s.last.o,s.again);
+  $('msg').replaceChildren(...text.split('\n').map(t=>{
+    const p=el('p'),o=d.o.find(x=>x.k&&x.t&&t.startsWith(head(x)));
+    if(o){const h=tm(o.t),i=t.indexOf(h);p.append(t.slice(0,i),el('mark',h),t.slice(i+h.length))}else p.textContent=t;return p}));
+  $('copy').disabled=busy==='wait';
+  $('copy').textContent=busy==='wait'?'最新を確認中':md(day)+(kind==='b'&&!s.again?' 時間の確定':'')+'の文をコピー';
+}
+const MSG={NG:'リンクの合言葉が合いません。新しいリンクで開いてください',READ:'予約表を読めませんでした。少しおいて「更新」を押してください',BUSY:'予約表がちょうど書き直しの途中です。少しおいて「更新」を押してください',NET:'つながりませんでした。電波を確かめて「更新」を押してください',KEY:'はじめに、受け取ったリンクが必要です'};
+const fail=c=>Object.assign(new Error(MSG[c]),{code:c});
+async function read(){
+  const k=secret();if(!k)throw fail('KEY');
+  let j;
+  try{const r=await fetch('https://script.google.com/macros/s/'+k[1]+'/exec',{method:'POST',body:JSON.stringify({key:k[2]}),signal:AbortSignal.timeout(30000)});j=await r.json()}catch{throw fail('NET')}
+  if(!j.ok)throw fail(MSG[j.code]?j.code:'READ');
+  return[j.list,j.cnt,j.yoyaku];
+}
+const nap=ms=>new Promise(r=>setTimeout(r,ms));
+async function load(show){
+  if(busy)return;busy=show?'wait':'bg';draw();
+  try{
+    let v;
+    for(let i=0;;i++)try{v=await read();break}catch(e){if(i||!['NET','BUSY'].includes(e.code))throw e;await nap(3000)}
+    // 書き直しの途中を読んで注文が減って見えるのを防ぐ：減っていたら少しおいてもう一度読む
+    let n=parse(...v);
+    if(D&&n.orders.length<D.orders.length){await nap(5000);n=parse(...await read())}
+    D=n;at=Date.now();err='';$('keyf').hidden=true;
+  }catch(e){err=e.message;$('keyf').hidden=!['KEY','NG'].includes(e.code)}
+  busy=false;draw();
+}
+function note(t){$('note').textContent=t;$('note').hidden=false;clearTimeout(noteT);noteT=setTimeout(()=>$('note').hidden=true,6000)}
+async function copy(){
+  const t=text,y=day,k=kind,o=dayOf(D,y).o.map(({id,v,n,k,t,c})=>({id,v,n,k,t,c}));
+  let ok=false;
+  try{await navigator.clipboard.writeText(t);ok=true}catch{
+    const x=el('textarea',t);x.value=t;x.style.cssText='position:fixed;top:0;opacity:0';document.body.append(x);x.select();x.setSelectionRange(0,t.length);
+    try{ok=document.execCommand('copy')}catch{}x.remove()}
+  if(!ok){getSelection().selectAllChildren($('msg'));note('コピーできませんでした。選んだ文を長押ししてコピーしてください');return}
+  const id=y+'_'+k,rec={kind:k,at:Date.now(),o};
+  sent[id]=rec;picked=false;draw();note('コピーしました。LINEに貼って送ってください');
+  ls.set('zl_sent',JSON.stringify(sent));
+}
+$('copy').onclick=copy;
+$('re').onclick=()=>load(true);
+$('other').onclick=()=>{kind=kind==='b'?'a':'b';picked=true;draw();scrollTo(0,0)};
+$('seizo').oninput=()=>{ls.set('seizo_'+day,$('seizo').value);draw()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){picked=false;load(true)}});
+setInterval(()=>{if(!document.hidden)load(false)},120000);
+load(true);
+$('keyf').onsubmit=e=>{e.preventDefault();const m=$('keyi').value.match(KEYRE);if(!m){err='リンクの形が違います。もう一度貼ってください';draw();return}ls.set('zl_key',m[0]);$('keyi').value='';load(true)};
+</script></body></html>
