@@ -155,7 +155,7 @@ function clampN(v){ v = parseInt(han(v), 10); if (!isFinite(v) || v < 0) v = 0; 
 function store(k, v){ try { if (v === undefined) return localStorage.getItem('label:' + k); localStorage.setItem('label:' + k, v); } catch (e) { return null; } }
 
 // 受付を呼ぶ：Apps Script の中で開いたときは google.script.run、別ページのときは fetch
-var FN = { ui_data: 'uiData', ui_enqueue: 'uiEnqueue', ui_status: 'uiStatus', ui_cancel: 'uiCancel', ui_unstock: 'uiUnstock', ui_pending: 'uiPending', ui_decide: 'uiDecide', ui_rest: 'uiRest', ui_cut: 'uiCut' };
+var FN = { ui_data: 'uiData', ui_enqueue: 'uiEnqueue', ui_status: 'uiStatus', ui_cancel: 'uiCancel', ui_unstock: 'uiUnstock', ui_pending: 'uiPending', ui_decide: 'uiDecide', ui_rest: 'uiRest', ui_cut: 'uiCut', ui_kai: 'uiKai' };
 function call(action, args, ok, ng){
   var fail = function(e){ (ng || showErr)(String(e && e.message || e)); };
   if (!(window.google && google.script && google.script.run) && EXEC.indexOf('__') === 0) { fail('受付の住所が入っていません（公開の手順を確かめてください）'); return; }
@@ -168,7 +168,8 @@ function call(action, args, ok, ng){
   if (action === 'ui_enqueue') { body.items = args[0]; body.source = args[1]; }
   if (action === 'ui_status') body.ids = args[0];
   if (action === 'ui_cancel' || action === 'ui_unstock') body.id = args[0];
-  if (action === 'ui_decide') { body.date = args[0]; body.ids = args[1]; body.counts = args[2]; body.cut = args[3] || null; }
+  if (action === 'ui_decide') { body.date = args[0]; body.ids = args[1]; body.counts = args[2]; body.cut = args[3] || null; body.rid = args[4] || ''; }
+  if (action === 'ui_pending' && args && args[0]) body.rid = args[0];
   if (action === 'ui_cut') { body.cid = args[0]; body.day = args[1]; body.counts = args[2]; body.at = args[3]; }
   if (action === 'ui_rest') { body.id = args[0]; body.n = args[1]; if (typeof args[2] === 'boolean') body.came = args[2]; }
   fetch(EXEC, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' } })
@@ -863,16 +864,33 @@ function decGo(){
   if (DEC_ASK && Date.now() - DEC_ASK < 300) return;   // すばやい2回たたきでは決めない
   if (!DEC_ASK || Date.now() - DEC_ASK > 3000) { DEC_ASK = Date.now(); drawDecide(); setTimeout(function(){ if (DEC_ASK && Date.now() - DEC_ASK >= 3000 && !DEC_BUSY) { DEC_ASK = 0; if ($('decGo')) drawDecide(); } }, 3100); return; }
   DEC_ASK = 0; DEC_BUSY = true; drawDecide();
-  var g = DEC.g;
-  call('ui_decide', [g.date, g.ids, DEC.c, g.cut || null], function(r){
-    DEC_BUSY = false;
-    if (r && /開き直して/.test(r.error || '')) { reopenDecide(g); return; }
-    if (!r || !r.ok) { showErr((r && r.error) || '決定できませんでした'); return; }
+  var g = DEC.g, total = DEC.c.reduce(function(a, x){ return a + x; }, 0), settled = false, tries = 0, rid = Date.now() + '-' + Math.floor(Math.random() * 1e9);
+  // 1.16.0：入ったら1回だけ「在庫に入れました」を出す（返事でも、待っている間の確かめでも）
+  var done = function(r){
+    if (settled) return; settled = true; DEC_BUSY = false;
     QUEUE.forEach(function(x){ if (g.ids.indexOf(x.id) >= 0) x.note = String(x.note || '').replace('［決定待ち］', '［決定済み］'); });
     LAST_HD = LAST_LS = ''; drawBar();
-    openSheet('<h3>在庫に入れました</h3><div class="msg ok">' + esc(r.md) + 'カット ' + r.total + '枚' + (r.total !== r.printed ? '（ラベル ' + r.printed + '枚）' : '') + '</div>' + '<div class="acts"><button class="btn sub" onclick="closeSheet();endBar()">閉じる</button></div>');
+    openSheet('<h3>在庫に入れました</h3><div class="msg ok">' + esc(r.md || g.md) + 'カット ' + (r.total != null ? r.total : total) + '枚' + (r.printed != null && r.total !== r.printed ? '（ラベル ' + r.printed + '枚）' : '') + '</div>' + '<div class="acts"><button class="btn sub" onclick="closeSheet();endBar()">閉じる</button></div>');
     call('ui_pending', [], function(p){ if (p && p.ok) drawPend(p.groups.map(function(x){ return { md: x.md, total: x.counts.reduce(function(a, y){ return a + y; }, 0) }; })); }, function(){});
-  }, function(m){ DEC_BUSY = false; showErr(m + '（届いたか分からないので、開き直して確かめてください）'); });
+    if (total > 0) call('ui_kai', [], function(){}, function(){});   // 回づくりへの知らせは裏で（待たない・失敗しても在庫には入っている）
+  };
+  // 1.16.0：返事が20秒来なければ、この決定が最後まで済んだか（受付の「済んだ印」）を15秒ごとに見に行く。済んでいれば成功として閉じる
+  var check = function(){
+    if (settled) return;
+    call('ui_pending', [rid], function(p){
+      if (settled) return;
+      if (p && p.ok && p.decided) { done({}); return; }
+      if (++tries >= 10) { settled = true; DEC_BUSY = false; showErr('受付の返事がありません。開き直して、決定待ちが残っていれば、もう一度決定してください'); return; }
+      setTimeout(check, 15000);
+    }, function(){ if (!settled) setTimeout(check, 15000); });
+  };
+  setTimeout(check, 20000);
+  call('ui_decide', [g.date, g.ids, DEC.c, g.cut || null, rid], function(r){
+    if (settled) return;
+    if (r && /開き直して/.test(r.error || '')) { settled = true; DEC_BUSY = false; reopenDecide(g); return; }
+    if (!r || !r.ok) { settled = true; DEC_BUSY = false; showErr((r && r.error) || '決定できませんでした'); return; }
+    done(r);
+  }, function(m){ if (settled) return; settled = true; DEC_BUSY = false; showErr(m + '（届いたか分からないので、開き直して確かめてください）'); });
 }
 // 開いた後に刷り終わった分が増えたとき：読み直して、直した分（−や＋）はそのまま残し、増えた枚数だけ足して開き直す
 function reopenDecide(g0){
