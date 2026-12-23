@@ -1,4 +1,4 @@
-// 前日LINE v1.1.0 文を作る部分。build.py が index.html から作る。ここを直接直さない
+// 前日LINE v1.1.1 文を作る部分。build.py が index.html から作る。ここを直接直さない
 // 文を作る部分。型は北村さんと決めた短い形（12/23）。メールの lineText_ とは別
 const KINDS=['お重','丼大','丼並'],WD='日月火水木金土';
 const pad=n=>('0'+n).slice(-2);
@@ -13,8 +13,8 @@ const wide=t=>[...t].reduce((n,c)=>n+(c.charCodeAt(0)<256?1:2),0);
 // 商品は必ず次の行に、全角1つ下げて書く。どのスマホの書体でも商品の列がそろい、横にも伸びない
 const tm=t=>hm(t)||'時間未定';
 const GAP='\n　';
-// 予約の商品名を短くする（北村さん 12/23）：トロチャーシュー黒・白→黒・白、焼豚の肩ロース→カタ、豚バラ→バラ、丼大・丼並→大・並
-const nick=t=>[[/(?:煮豚)?\s*トロチャーシュー\s*(?=[黒白])|煮豚\s*(?=[黒白])/g,''],[/(?:焼き?豚)?[ 　・]?肩ロース/g,'カタ'],[/(?:焼き?豚)?[ 　・]?豚バラ/g,'バラ'],[/丼(?=[大並])/g,'']].reduce((a,[x,y])=>a.replace(x,y),t);
+// 予約の商品名を短くする（北村さん 12/23）：トロチャーシュー黒・白→黒・白、焼豚の肩ロース→カタ、豚バラ→バラ。丼大・丼並・はし丼はそのまま
+const nick=t=>[[/(?:煮豚)?\s*トロチャーシュー\s*(?=[黒白])|煮豚\s*(?=[黒白])/g,''],[/(?:焼き?豚)?[ 　・]?肩ロース/g,'カタ'],[/(?:焼き?豚)?[ 　・]?豚バラ/g,'バラ'],[/ハシ丼/g,'はし丼']].reduce((a,[x,y])=>a.replace(x,y),t);
 const sp=t=>t.replace(/\s*[×x](?=\s*\d)/g,' ×');   // 「×」の左だけ半角をあける（北村さん 12/23）
 // 予約の中身を品ごとに分ける（括弧の中の「・」では分けない）。長い品は括弧の前でも分ける
 const items=c=>{let n=0,b='';const o=[];for(const x of c){if(x==='（'||x==='(')n++;if(x==='）'||x===')')n--;if(!n&&/[・。、]/.test(x)){o.push(b);b=''}else b+=x}
@@ -33,16 +33,16 @@ function dayOf(D,y){
   const o=D.orders.filter(x=>x.d===y).sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0),cnt=D.counts[short(y)]||[null,null,null];
   const rows=D.rsv.filter(x=>x.d===y).sort((a,b)=>(hm5(a.t)||'99')<(hm5(b.t)||'99')?-1:1),num=[0,0,0],other=[],warn=[];
   rows.forEach(r=>{
-    let n=0;
-    for(const m of r.c.matchAll(/(お重|丼大|丼並|丼)\s*[×x]\s*(\d+)/g)){num[m[1]==='丼'?2:KINDS.indexOf(m[1])]+=+m[2];n++}
-    if(!n&&/お重|丼/.test(r.c))warn.push('予約の弁当の数が読めません：'+r.n);
+    let n=0;const c=r.c.replace(/[はハ][しシ]丼/g,'');   // はし丼は弁当予定に列がないので、丼並に数えない
+    for(const m of c.matchAll(/(お重|丼大|丼並|丼)\s*[×x]\s*(\d+)/g)){num[m[1]==='丼'?2:KINDS.indexOf(m[1])]+=+m[2];n++}
+    if(!n&&/お重|丼/.test(c))warn.push('予約の弁当の数が読めません：'+r.n);
     other.push([tm(r.t)+' '+r.n,...items(sp(nick(r.c)))].join(GAP));
   });
   const tento=[];
   KINDS.forEach((k,i)=>{
     const n=Math.max(cnt[i]||0,num[i]);
     if(cnt[i]!==null&&num[i]>cnt[i])warn.push(k+'は予約が'+num[i]+'個、弁当予定は'+cnt[i]+'個です。多い方で出しています');
-    if(n)tento.push(nick(k)+' ×'+n+(num[i]?' うち予約'+num[i]:''));
+    if(n)tento.push(k+' ×'+n+(num[i]?' うち予約'+num[i]:''));
   });
   if(cnt.includes(null))warn.push('店頭の弁当の数が読めません。弁当予定を確かめてください');
   o.filter(x=>!x.c).forEach(x=>warn.push('個数がまだ入っていない注文があります：'+x.v+' '+x.n));
