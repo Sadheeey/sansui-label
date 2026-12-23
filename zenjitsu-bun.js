@@ -1,6 +1,6 @@
-// 前日LINE v1.1.1 文を作る部分。build.py が index.html から作る。ここを直接直さない
+// 前日LINE v1.2.0 文を作る部分。build.py が index.html から作る。ここを直接直さない
 // 文を作る部分。型は北村さんと決めた短い形（12/23）。メールの lineText_ とは別
-const KINDS=['お重','丼大','丼並'],WD='日月火水木金土';
+const KINDS=['お重','丼大','丼並','はし丼'],WD='日月火水木金土';
 const pad=n=>('0'+n).slice(-2);
 const jst=(add=0)=>{const d=new Date(Date.now()+9*36e5+add*864e5);return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())};
 const wday=y=>new Date(y+'T00:00:00Z').getUTCDay();
@@ -13,28 +13,33 @@ const wide=t=>[...t].reduce((n,c)=>n+(c.charCodeAt(0)<256?1:2),0);
 // 商品は必ず次の行に、全角1つ下げて書く。どのスマホの書体でも商品の列がそろい、横にも伸びない
 const tm=t=>hm(t)||'時間未定';
 const GAP='\n　';
-// 予約の商品名を短くする（北村さん 12/23）：トロチャーシュー黒・白→黒・白、焼豚の肩ロース→カタ、豚バラ→バラ。丼大・丼並・はし丼はそのまま
-const nick=t=>[[/(?:煮豚)?\s*トロチャーシュー\s*(?=[黒白])|煮豚\s*(?=[黒白])/g,''],[/(?:焼き?豚)?[ 　・]?肩ロース/g,'カタ'],[/(?:焼き?豚)?[ 　・]?豚バラ/g,'バラ'],[/ハシ丼/g,'はし丼']].reduce((a,[x,y])=>a.replace(x,y),t);
+// 予約の商品名を短くする（北村さん 12/23）：トロチャーシュー黒・白→黒・白、焼豚の肩ロース→カタ、豚バラ→バラ。丼大・丼並はそのまま、叉焼飯→はし丼
+const nick=t=>[[/(?:煮豚)?\s*トロチャーシュー\s*(?=[黒白])|煮豚\s*(?=[黒白])/g,''],[/(?:焼き?豚)?[ 　・]?肩ロース/g,'カタ'],[/(?:焼き?豚)?[ 　・]?豚バラ/g,'バラ'],[/叉焼飯\s*[（(][はハ][しシ]丼[）)]|叉焼飯|ハシ丼/g,'はし丼']].reduce((a,[x,y])=>a.replace(x,y),t);
 const sp=t=>t.replace(/\s*[×x](?=\s*\d)/g,' ×');   // 「×」の左だけ半角をあける（北村さん 12/23）
 // 予約の中身を品ごとに分ける（括弧の中の「・」では分けない）。長い品は括弧の前でも分ける
 const items=c=>{let n=0,b='';const o=[];for(const x of c){if(x==='（'||x==='(')n++;if(x==='）'||x===')')n--;if(!n&&/[・。、]/.test(x)){o.push(b);b=''}else b+=x}
   return[...o,b].map(x=>x.trim()).filter(Boolean).flatMap(x=>wide(x)>24&&x.indexOf('（')>0?[x.slice(0,x.indexOf('（')),x.slice(x.indexOf('（'))]:[x])};
+// 製造計画「弁当予定」の叉焼飯（はし丼）の行を、店頭の数の表に1列足す。行が見つからなければ足さない（画面に「読めません」と出る）
+function addHashi(cnt,plan){
+  const days=plan[0]||[],row=plan.find(r=>/^[^ぁ-んァ-ヶ一-龠]*(叉焼飯|[はハ][しシ]丼)\s*$/.test(r[0]||''));
+  return row?cnt.map((r,i)=>{const o=[...r];while(o.length<7)o.push('');o.length=7;const k=days.indexOf(r[0]);return[...o,i?(k>0&&row[k]||'0'):'店頭 叉焼飯']}):cnt;
+}
 function parse(list,cnt,yoyaku){
   const H=list[0]||[],c=n=>H.indexOf(n);
   for(const n of ['キー','業者','注文番号','お届け日','仮引取','確定引取','確定受信','内容','状態','備考'])if(c(n)<0)throw new Error('予約一覧の見出し「'+n+'」が見つかりません');
   const g=(r,n)=>String(r[c(n)]??'').trim();
   const orders=list.slice(1).filter(r=>g(r,'状態')==='有効').map(r=>({id:g(r,'キー'),d:g(r,'お届け日'),v:g(r,'業者'),n:g(r,'注文番号'),k:g(r,'確定引取')?1:0,t:hm5(g(r,'確定引取')||g(r,'仮引取')),c:g(r,'内容'),s:/店頭引き渡し/.test(g(r,'確定受信')+g(r,'備考'))?1:0}));
-  const CH=cnt[0]||[],ci=['店頭 重','店頭 丼大','店頭 丼並'].map(n=>CH.indexOf(n)),counts={};
+  const CH=cnt[0]||[],ci=['店頭 重','店頭 丼大','店頭 丼並','店頭 叉焼飯'].map(n=>CH.indexOf(n)),counts={};
   cnt.slice(1).forEach(r=>{if(/^\d+\/\d+$/.test(r[0]||'')&&!(r[0] in counts))counts[r[0]]=ci.map(i=>i<0||r[i]===undefined||r[i]===''||isNaN(+r[i])?null:+r[i])});
   const rsv=yoyaku.slice(1).filter(r=>/^店頭/.test(r[8]||'')&&/^\d+[\/-]\d+[\/-]\d+$/.test(r[0]||'')).map(r=>{const p=r[0].split(/[\/-]/);return{d:p[0]+'-'+pad(p[1])+'-'+pad(p[2]),t:r[1]||'',n:r[2]||'',c:r[3]||''}});
   return{orders,counts,rsv};
 }
 function dayOf(D,y){
-  const o=D.orders.filter(x=>x.d===y).sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0),cnt=D.counts[short(y)]||[null,null,null];
-  const rows=D.rsv.filter(x=>x.d===y).sort((a,b)=>(hm5(a.t)||'99')<(hm5(b.t)||'99')?-1:1),num=[0,0,0],other=[],warn=[];
+  const o=D.orders.filter(x=>x.d===y).sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0),cnt=D.counts[short(y)]||KINDS.map(()=>null);
+  const rows=D.rsv.filter(x=>x.d===y).sort((a,b)=>(hm5(a.t)||'99')<(hm5(b.t)||'99')?-1:1),num=[0,0,0,0],other=[],warn=[];
   rows.forEach(r=>{
-    let n=0;const c=r.c.replace(/[はハ][しシ]丼/g,'');   // はし丼は弁当予定に列がないので、丼並に数えない
-    for(const m of c.matchAll(/(お重|丼大|丼並|丼)\s*[×x]\s*(\d+)/g)){num[m[1]==='丼'?2:KINDS.indexOf(m[1])]+=+m[2];n++}
+    let n=0;const c=nick(r.c);
+    for(const m of c.matchAll(/(お重|丼大|丼並|はし丼|丼)\s*[×x]\s*(\d+)/g)){num[m[1]==='丼'?2:KINDS.indexOf(m[1])]+=+m[2];n++}
     if(!n&&/お重|丼/.test(c))warn.push('予約の弁当の数が読めません：'+r.n);
     other.push([tm(r.t)+' '+r.n,...items(sp(nick(r.c)))].join(GAP));
   });
